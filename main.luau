@@ -103,6 +103,9 @@ local CFG = {
     fovCircle = false,
     fovValue = 70,
     silentAim = false,
+    manipulation = false,
+    manipDist = 8,
+    forceHit = false,
     noRecoil = false,
     noSpread = false,
     fly = false,
@@ -1317,8 +1320,51 @@ local function silentCast(spec, pelletDir)
 
     local origin = spec.origin + pelletDir * spec.start
     local delta = part.Position - origin
+    if delta.Magnitude < 0.5 then return gunCastOrig(spec, dir) end
+
+    local losParams = RaycastParams.new()
+    losParams.FilterType = Enum.RaycastFilterType.Exclude
+    local losIgnore = {}
+    if LocalPlayer.Character then losIgnore[#losIgnore + 1] = LocalPlayer.Character end
+    if plr.Character then losIgnore[#losIgnore + 1] = plr.Character end
+    losParams.FilterDescendantsInstances = losIgnore
+
+    if CFG.manipulation then
+        local dist = CFG.manipDist or 8
+        local offsets = {
+            Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0),
+            Vector3.new(0, 1, 0), Vector3.new(0, -1, 0),
+            Vector3.new(1, 1, 0), Vector3.new(-1, 1, 0),
+        }
+        for _, off in ipairs(offsets) do
+            local tryOrigin = origin + off.Unit * dist
+            local tryDelta = part.Position - tryOrigin
+            if tryDelta.Magnitude > 0.5 and tryDelta.Magnitude <= range
+                and not workspace:Raycast(tryOrigin, tryDelta, losParams) then
+                origin = tryOrigin
+                delta = tryDelta
+                break
+            end
+        end
+    end
+
     local dist = delta.Magnitude
     if dist < 0.5 or dist > range then return gunCastOrig(spec, dir) end
+
+    if CFG.forceHit then
+        local inc = RaycastParams.new()
+        inc.FilterType = Enum.RaycastFilterType.Include
+        inc.FilterDescendantsInstances = { plr.Character }
+        local forced = workspace:Raycast(origin, delta, inc)
+        if forced then return forced, origin end
+        return {
+            Position = part.Position,
+            Instance = part,
+            Normal = -delta.Unit,
+            Material = Enum.Material.Plastic,
+            Distance = dist,
+        }, origin
+    end
 
     local aimDir = delta.Unit * range
     local params = RaycastParams.new()
@@ -1872,7 +1918,6 @@ end
 local applyNoclip
 do
 local noclipConn, noclipOrig = nil, {}
-
 applyNoclip = function()
     if CFG.noclip then
         if not noclipConn then
@@ -3392,6 +3437,9 @@ numberBox(combat, "Camera FOV", "fovValue", 50, 120)
 
 section(combat, "SILENT AIM")
 toggle(combat, "Silent aim (GunFeel)", "silentAim")
+toggle(combat, "Manipulation", "manipulation")
+numberBox(combat, "Manip distance", "manipDist", 3, 8, 1)
+toggle(combat, "Force hit", "forceHit")
 toggle(combat, "No recoil", "noRecoil")
 toggle(combat, "No spread", "noSpread")
 
