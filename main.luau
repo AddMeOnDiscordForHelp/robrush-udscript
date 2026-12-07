@@ -129,6 +129,8 @@ local CFG = {
     lootTouchRadius = 14,
     instaLoot = false,
     instaRange = 400,
+    instaCash = false,
+    cashRange = 500,
     instantRespawn = false,
     autoEquip = false,
     autoSave = false,
@@ -2267,7 +2269,7 @@ task.spawn(function()
 end)
 end
 
-local nearestLoot, instaLootNow
+local nearestLoot, instaLootNow, takeCashNow
 do
 local lootCache = {}
 local lootDraw = {}
@@ -2415,6 +2417,72 @@ instaLootNow = function()
     end
 end
 
+local cashParts = {}
+local cashSeen = {}
+
+local function isCashName(name)
+    local n = name:lower()
+    return n:find("cash", 1, true) or n:find("money", 1, true)
+        or n:find("coin", 1, true) or n:find("dollar", 1, true)
+        or n:find("buck", 1, true)
+end
+
+local function addCash(inst)
+    if not inst or cashSeen[inst] then return end
+    if inst:IsA("BasePart") and isCashName(inst.Name) then
+        cashSeen[inst] = true
+        cashParts[#cashParts + 1] = inst
+    elseif inst:IsA("Model") and isCashName(inst.Name) then
+        for _, p in ipairs(inst:GetDescendants()) do
+            if p:IsA("BasePart") and not cashSeen[p] then
+                cashSeen[p] = true
+                cashParts[#cashParts + 1] = p
+            end
+        end
+    end
+end
+
+local function scanCash()
+    cashParts = {}
+    cashSeen = {}
+    local roots = { workspace:FindFirstChild("LootyMap"), workspace:FindFirstChild("LootyBay") }
+    for _, root in ipairs(roots) do
+        if root then
+            for _, inst in ipairs(root:GetDescendants()) do
+                safe(addCash, inst)
+            end
+        end
+    end
+end
+safe(scanCash)
+workspace.DescendantAdded:Connect(function(inst) safe(addCash, inst) end)
+
+takeCashNow = function()
+    local _, _, root = getChar()
+    if not root then return 0 end
+    local r = CFG.cashRange or 500
+    local touched = 0
+    for i = #cashParts, 1, -1 do
+        local part = cashParts[i]
+        if not part.Parent then
+            cashSeen[part] = nil
+            table.remove(cashParts, i)
+        elseif dist(part.Position, root.Position) <= r then
+            touchFast(part)
+            local cd = part:FindFirstChildWhichIsA("ClickDetector", true)
+            if cd and type(fireclickdetector) == "function" then
+                safe(function() fireclickdetector(cd) end)
+            end
+            local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
+            if prompt and type(fireproximityprompt) == "function" then
+                safe(function() fireproximityprompt(prompt) end)
+            end
+            touched += 1
+        end
+    end
+    return touched
+end
+
 task.spawn(function()
     local lastScan, lastTouch, lastInsta = 0, 0, 0
     while true do
@@ -2427,6 +2495,9 @@ task.spawn(function()
         if CFG.instaLoot and now - lastInsta > 0.5 then
             lastInsta = now
             safe(instaLootNow)
+        end
+        if CFG.instaCash then
+            safe(takeCashNow)
         end
         if CFG.autoLoot and now - lastTouch > 0.35 then
             lastTouch = now
@@ -3242,6 +3313,7 @@ local function maybeAutoLoad()
     print("[RR] auto-loaded config")
 end
 
+do
 tabButton("visuals", "VISUALS")
 tabButton("combat", "COMBAT")
 tabButton("world", "WORLD")
@@ -3497,6 +3569,12 @@ toggle(misc, "Auto loot touch", "autoLoot")
 numberBox(misc, "Touch radius", "lootTouchRadius", 4, 40)
 toggle(misc, "Insta loot", "instaLoot")
 numberBox(misc, "Insta range", "instaRange", 50, 2000)
+toggle(misc, "Instant cash", "instaCash")
+numberBox(misc, "Cash range", "cashRange", 20, 2000)
+button(misc, "Take cash now", function()
+    local n = takeCashNow()
+    print("[RR] cash touches sent: " .. tostring(n))
+end)
 button(misc, "Loot everything now", instaLootNow)
 button(misc, "Teleport to nearest loot", function()
     local item = nearestLoot(2000)
@@ -3760,6 +3838,7 @@ task.spawn(function()
         wasSeated = seated
     end
 end)
+end
 
 refreshers[#refreshers + 1] = function()
     safe(applyUiScale)
