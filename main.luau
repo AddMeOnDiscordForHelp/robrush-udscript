@@ -1479,6 +1479,8 @@ task.spawn(function()
     end
 end)
 
+local applyWorld, resetWorld
+do
 local worldOrig
 local fx = {}
 local shadowOrig = nil
@@ -1495,8 +1497,7 @@ local function fxGet(class, key)
 end
 
 local function applyEffects()
-    if CFG.noShadows then
-        if shadowOrig == nil then
+    if CFG.noShadows then        if shadowOrig == nil then
             shadowOrig = Lighting.GlobalShadows
         end
         Lighting.GlobalShadows = false
@@ -1563,7 +1564,7 @@ local function applyEffects()
     end
 end
 
-local function applyWorld()
+applyWorld = function()
     if CFG.worldMod then
         if not worldOrig then
             worldOrig = {
@@ -1594,7 +1595,7 @@ local function applyWorld()
     applyEffects()
 end
 
-local function resetWorld()
+resetWorld = function()
     if worldOrig then
         Lighting.Brightness = worldOrig.Brightness
         Lighting.ClockTime = worldOrig.ClockTime
@@ -1628,9 +1629,12 @@ task.spawn(function()
         end
     end
 end)
+end
 
+local setFullbright
+do
 local fbStore
-local function setFullbright(on)
+setFullbright = function(on)
     if on then
         if not fbStore then
             fbStore = {
@@ -1658,7 +1662,9 @@ local function setFullbright(on)
         fbStore = nil
     end
 end
+end
 
+do
 local spinAngle = 0
 RunService.Heartbeat:Connect(function(dt)
     if not CFG.spinbot then
@@ -1671,9 +1677,12 @@ RunService.Heartbeat:Connect(function(dt)
     spinAngle = (spinAngle + math.rad(CFG.spinSpeed) * (dt or 0)) % (math.pi * 2)
     root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, spinAngle, 0)
 end)
+end
 
+local stopFreecam
+do
 local freecamCF, freecamLast
-local function stopFreecam()
+stopFreecam = function()
     local cam = workspace.CurrentCamera
     if cam then
         cam.CameraType = Enum.CameraType.Custom
@@ -1717,13 +1726,16 @@ RunService.RenderStepped:Connect(function()
     end
     cam.CFrame = freecamCF
 end)
+end
 
 -- ---------------------------------------------------------------------------
 -- superman fly (ported from BLAST universal)
 -- ---------------------------------------------------------------------------
+local stopFly, applyFly
+do
 local flyConn, flyOrigC0, flyActive = nil, nil, false
 
-local function stopFly()
+stopFly = function()
     flyActive = false
     if flyConn then
         safe(function() flyConn:Disconnect() end)
@@ -1835,7 +1847,7 @@ local function startFly()
     flyActive = true
 end
 
-local function applyFly()
+applyFly = function()
     if CFG.fly and not flyActive then
         startFly()
     elseif not CFG.fly and flyActive then
@@ -1848,8 +1860,11 @@ LocalPlayer.CharacterAdded:Connect(function()
     task.wait(0.6)
     if CFG.fly then startFly() end
 end)
+end
 
-local function fetchAsset(id)
+local fetchAsset, loadBundleModel
+do
+fetchAsset = function(id)
     local ok, objs = pcall(function()
         return game:GetObjects("rbxassetid://" .. tostring(id))
     end)
@@ -1875,7 +1890,7 @@ local function fetchAsset(id)
     return nil
 end
 
-local function loadBundleModel(id)
+loadBundleModel = function(id)
     local ok, body = pcall(function()
         return game:HttpGet("https://catalog.roblox.com/v1/bundles/details?bundleId=" .. tostring(id))
     end)
@@ -1898,10 +1913,12 @@ local function loadBundleModel(id)
     end
     return nil
 end
+end
 
 local overlayModel, overlayHidden = nil, {}
-
-local function hideRealCharacter(on)
+local clearOverlay, loadOverlayModel, hideRealCharacter
+do
+hideRealCharacter = function(on)
     local char = LocalPlayer.Character
     if not char then return end
     if on then
@@ -1919,7 +1936,7 @@ local function hideRealCharacter(on)
     end
 end
 
-local function clearOverlay()
+clearOverlay = function()
     if overlayModel then
         safe(function() overlayModel:Destroy() end)
         overlayModel = nil
@@ -1956,7 +1973,7 @@ local function applyOverlay(model)
     hideRealCharacter(CFG.hideReal)
 end
 
-local function loadOverlayModel()
+loadOverlayModel = function()
     local id = tonumber(CFG.modelId)
     if not id then
         warn("[RR] model id is not a number")
@@ -1979,10 +1996,13 @@ RunService.RenderStepped:Connect(function()
         end
     end
 end)
+end
 
 -- ---------------------------------------------------------------------------
 -- gun model changer
 -- ---------------------------------------------------------------------------
+local clearGun, applyGun
+do
 local gunOverlay = nil
 local gunHidden = {}
 local gunHiddenFor = nil
@@ -2016,7 +2036,7 @@ local function restoreGun()
     gunHiddenFor = nil
 end
 
-local function clearGun()
+clearGun = function()
     if gunOverlay then
         safe(function() gunOverlay:Destroy() end)
         gunOverlay = nil
@@ -2098,7 +2118,7 @@ local function loadGunModel()
     print("[RR] gun model loaded")
 end
 
-local function applyGun()
+applyGun = function()
     if not CFG.gunChanger then
         clearGun()
         return
@@ -2142,11 +2162,14 @@ end
 RunService.RenderStepped:Connect(function()
     safe(updateGun)
 end)
+end
 
+local currentCar, restoreCar
+do
 local carOrig = {}
 local carCurrent = nil
 
-local function currentCar()
+currentCar = function()
     local _, hum = getChar()
     local seat = hum and hum.SeatPart
     if not seat then return nil end
@@ -2160,7 +2183,7 @@ local function currentCar()
     return seat:FindFirstAncestorOfClass("Model")
 end
 
-local function restoreCar()
+restoreCar = function()
     for part, canCollide in pairs(carOrig) do
         if part.Parent then
             safe(function() part.CanCollide = canCollide end)
@@ -2200,7 +2223,10 @@ task.spawn(function()
         end
     end
 end)
+end
 
+local nearestLoot, instaLootNow
+do
 local lootCache = {}
 local lootDraw = {}
 local carDraw = {}
@@ -2219,7 +2245,7 @@ local function scanLoot()
     end
 end
 
-local function nearestLoot(maxDist)
+nearestLoot = function(maxDist)
     local _, _, myRoot = getChar()
     if not myRoot then return nil end
     local best, bestD = nil, maxDist or math.huge
@@ -2328,7 +2354,7 @@ local function touchFast(part)
     end)
 end
 
-local function instaLootNow()
+instaLootNow = function()
     local _, _, root = getChar()
     if not root then return end
     local r = CFG.instaRange
@@ -2381,8 +2407,11 @@ RunService.RenderStepped:Connect(function()
     if CFG.lootEsp then safe(updateLootEsp) end
     if CFG.carEsp then safe(updateCarEsp) end
 end)
+end
 
-local function refreshPlayers()
+local refreshPlayers
+do
+refreshPlayers = function()
     for _, plr in ipairs(getPlayers()) do
         if plr ~= LocalPlayer then ensurePlayerEsp(plr) end
     end
@@ -2415,6 +2444,7 @@ RunService.RenderStepped:Connect(function()
         safe(updatePlayerEsp)
     end
 end)
+end
 
 --==============================================================================
 -- added features
