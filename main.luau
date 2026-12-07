@@ -116,7 +116,7 @@ local CFG = {
     spinbot = false,
     spinSpeed = 720,
     modelScale = 1,
-    modelOverlay = true,
+    modelOverlay = false,
     overlayScale = 1,
     overlayY = -3,
     hideReal = true,
@@ -1497,7 +1497,12 @@ local function installRecoilHooks()
 end
 
 applyWeaponHooks = function()
-    if CFG.silentAim or CFG.noSpread then installCastHook() end
+    if CFG.silentAim or CFG.noSpread then
+        installCastHook()
+        if castHooked and gunFeel and gunFeel.castPellet ~= patchedCast then
+            pcall(function() gunFeel.castPellet = patchedCast end)
+        end
+    end
     if CFG.noRecoil then installRecoilHooks() end
 end
 end
@@ -2670,6 +2675,10 @@ Players.PlayerRemoving:Connect(removePlayerEsp)
 LocalPlayer.CharacterAdded:Connect(function()
     task.wait(0.5)
     clearOverlay()
+    if CFG.modelOverlay then
+        safe(loadOverlayModel)
+    end
+    applyWeaponHooks()
     refreshPlayers()
 end)
 
@@ -3683,6 +3692,7 @@ toggle(player, "Freecam", "freecam")
 numberBox(player, "Freecam speed", "freecamSpeed", 10, 300)
 
 section(player, "MODEL OVERLAY")
+toggle(player, "Auto apply overlay", "modelOverlay")
 toggle(player, "Hide real character", "hideReal")
 numberBox(player, "Overlay scale", "overlayScale", 0.5, 3, 2)
 numberBox(player, "Overlay Y", "overlayY", -5, 5, 1)
@@ -4016,6 +4026,7 @@ task.spawn(function()
             fps, #getPlayers(), lastTargetName ~= "" and lastTargetName or "none"
         )
         safe(applyUiScale)
+        safe(applyWeaponHooks)
     end
 end)
 
@@ -4071,7 +4082,12 @@ end
 refreshers[#refreshers + 1] = function()
     if CFG.worldMod then applyWorld() else resetWorld() end
 end
+local lastModelTry = 0
 refreshers[#refreshers + 1] = function()
+    if CFG.modelOverlay and not overlayModel and os.clock() - lastModelTry > 3 then
+        lastModelTry = os.clock()
+        safe(loadOverlayModel)
+    end
     if overlayModel then
         safe(function() overlayModel:ScaleTo(CFG.overlayScale) end)
         hideRealCharacter(CFG.hideReal)
