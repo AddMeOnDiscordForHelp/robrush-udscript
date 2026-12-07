@@ -3089,6 +3089,7 @@ local tagFolder = nil
 local tagParts = {}
 local tagLabels = {}
 local tagSig = ""
+local TAG_TEXT = "TornadoCheats.Win"
 
 local function clearTag()
     if tagFolder then
@@ -3101,8 +3102,7 @@ end
 
 local function buildTag()
     clearTag()
-    local text = tostring(CFG.tagText or "TornadoCheats.Win")
-    if #text == 0 then text = "TornadoCheats.Win" end
+    local text = TAG_TEXT
     if #text > 32 then text = text:sub(1, 32) end
     local n = #text
     local size = CFG.tagSize or 1
@@ -3157,8 +3157,8 @@ applyTag = function()
         if tagFolder then clearTag() end
         return
     end
-    local text = tostring(CFG.tagText or "TornadoCheats.Win")
-    local sig = text .. "|" .. tostring(CFG.tagSize or 1) .. "|" .. tostring(CFG.tagGap or 1.1) .. "|" .. tostring(CFG.tagRadius or 3.5)
+    CFG.tagText = TAG_TEXT
+    local sig = TAG_TEXT .. "|" .. tostring(CFG.tagSize or 1) .. "|" .. tostring(CFG.tagGap or 1.1) .. "|" .. tostring(CFG.tagRadius or 3.5)
     if not tagFolder or sig ~= tagSig then
         buildTag()
     end
@@ -3559,7 +3559,6 @@ colorBox(vis, "Self chams", "selfChamColor")
 
 section(vis, "3D TAG")
 toggle(vis, "Orbit tag", "nameTag")
-textBox(vis, "Tag text", "tagText")
 toggle(vis, "Rainbow", "tagRainbow")
 numberBox(vis, "Letter gap", "tagGap", 0.5, 2, 2)
 numberBox(vis, "Radius", "tagRadius", 1, 12, 1)
