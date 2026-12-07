@@ -1222,6 +1222,7 @@ end)
 --          "aim"   -> (nil, direction Vector3, cameraPos Vector3)
 -- ---------------------------------------------------------------------------
 local fireWeapon, applyWeaponHooks
+local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil }
 do
 local combatRemote
 
@@ -1343,6 +1344,8 @@ local function silentCast(spec, pelletDir)
                 and not workspace:Raycast(tryOrigin, tryDelta, losParams) then
                 origin = tryOrigin
                 delta = tryDelta
+                SHOT.manipAt = os.clock()
+                SHOT.manipPart = part
                 break
             end
         end
@@ -1352,6 +1355,8 @@ local function silentCast(spec, pelletDir)
     if dist < 0.5 or dist > range then return gunCastOrig(spec, dir) end
 
     if CFG.forceHit then
+        SHOT.forceAt = os.clock()
+        SHOT.forcePart = part
         local inc = RaycastParams.new()
         inc.FilterType = Enum.RaycastFilterType.Include
         inc.FilterDescendantsInstances = { plr.Character }
@@ -1463,6 +1468,45 @@ applyWeaponHooks = function()
     if CFG.silentAim or CFG.noSpread then installCastHook() end
     if CFG.noRecoil then installRecoilHooks() end
 end
+end
+
+-- ---------------------------------------------------------------------------
+-- manipulation and force hit indicators
+-- ---------------------------------------------------------------------------
+do
+local manipText, forceText
+if DRAW then
+    manipText = Drawing.new("Text")
+    manipText.Size = 13
+    manipText.Center = true
+    manipText.Outline = true
+    manipText.OutlineColor = Color3.fromRGB(0, 0, 0)
+    manipText.Color = Color3.fromRGB(255, 64, 64)
+    manipText.Text = "manipulated"
+    forceText = Drawing.new("Text")
+    forceText.Size = 13
+    forceText.Center = true
+    forceText.Outline = true
+    forceText.OutlineColor = Color3.fromRGB(0, 0, 0)
+    forceText.Color = Color3.fromRGB(255, 196, 0)
+    forceText.Text = "force hit"
+end
+
+RunService.RenderStepped:Connect(function()
+    if not DRAW then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local now = os.clock()
+    local center = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+    if manipText then
+        manipText.Visible = SHOT.manipAt > 0 and now - SHOT.manipAt < 0.7
+        manipText.Position = center + Vector2.new(0, 30)
+    end
+    if forceText then
+        forceText.Visible = SHOT.forceAt > 0 and now - SHOT.forceAt < 0.7
+        forceText.Position = center + Vector2.new(0, 43)
+    end
+end)
 end
 
 local bullets = {}
