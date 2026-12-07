@@ -107,6 +107,7 @@ local CFG = {
     noSpread = false,
     fly = false,
     flySpeed = 60,
+    noclip = false,
     spinbot = false,
     spinSpeed = 720,
     modelScale = 1,
@@ -1863,6 +1864,46 @@ LocalPlayer.CharacterAdded:Connect(function()
 end)
 end
 
+-- ---------------------------------------------------------------------------
+-- noclip (ported from BLAST universal)
+-- ---------------------------------------------------------------------------
+local applyNoclip
+do
+local noclipConn, noclipOrig = nil, {}
+
+applyNoclip = function()
+    if CFG.noclip then
+        if not noclipConn then
+            noclipConn = RunService.Stepped:Connect(function()
+                local char = LocalPlayer.Character
+                if not char then return end
+                for _, p in ipairs(char:GetDescendants()) do
+                    if p:IsA("BasePart") then
+                        if noclipOrig[p] == nil then
+                            noclipOrig[p] = p.CanCollide
+                        end
+                        if p.CanCollide then
+                            p.CanCollide = false
+                        end
+                    end
+                end
+            end)
+        end
+    else
+        if noclipConn then
+            safe(function() noclipConn:Disconnect() end)
+            noclipConn = nil
+        end
+        for p, orig in pairs(noclipOrig) do
+            if p.Parent and p:IsA("BasePart") then
+                safe(function() p.CanCollide = orig end)
+            end
+        end
+        noclipOrig = {}
+    end
+end
+end
+
 local fetchAsset, loadBundleModel
 do
 fetchAsset = function(id)
@@ -3363,6 +3404,9 @@ section(chPage, "FLY")
 toggle(chPage, "Superman fly", "fly")
 numberBox(chPage, "Fly speed", "flySpeed", 10, 400)
 
+section(chPage, "NOCLIP")
+toggle(chPage, "Noclip", "noclip")
+
 section(chPage, "RESPAWN")
 toggle(chPage, "Instant respawn", "instantRespawn")
 button(chPage, "Respawn now", respawnNow)
@@ -3566,6 +3610,7 @@ button(misc, "Panic reset", function()
     stopFreecam()
     stopVehicleFly()
     stopFly()
+    applyNoclip()
     restoreCar()
     clearOverlay()
     clearGun()
@@ -3727,6 +3772,9 @@ refreshers[#refreshers + 1] = function()
 end
 refreshers[#refreshers + 1] = function()
     safe(applyFly)
+end
+refreshers[#refreshers + 1] = function()
+    safe(applyNoclip)
 end
 refreshers[#refreshers + 1] = function()
     if CFG.walkOn or CFG.jumpOn then
