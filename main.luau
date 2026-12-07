@@ -1,5 +1,5 @@
 --[[
-  TORNADO x ROB RUSH (Roblox executor build, v2 base)
+  TornadoCheats.Win (Roblox executor build)
 
   Custom GUI shell from the working build. Everything starts off.
 ]]
@@ -38,7 +38,7 @@ local CFG = {
     selfChams = false,
     selfChamColor = "#FF4646",
     nameTag = false,
-    tagText = "TORNADO.WIN",
+    tagText = "TornadoCheats.Win",
     tagCopies = 2,
     tagGap = 1.1,
     tagRadius = 3.5,
@@ -46,6 +46,8 @@ local CFG = {
     tagSpeed = 90,
     tagSize = 1,
     tagRainbow = true,
+    dvdLogo = false,
+    dvdSpeed = 260,
     bulletTracer = false,
     hitNotify = false,
     hitSound = false,
@@ -151,7 +153,7 @@ end
 
 local function safe(fn, ...)
     local ok, err = pcall(fn, ...)
-    if not ok then warn("[RR] " .. tostring(err)) end
+    if not ok then warn("[TornadoCheats.Win] " .. tostring(err)) end
     return ok
 end
 
@@ -196,7 +198,7 @@ local function dist(a, b) return (a - b).Magnitude end
 safe(function()
     local cg = game:GetService("CoreGui")
     for _, g in ipairs(cg:GetChildren()) do
-        if g:IsA("ScreenGui") and g.Name == "TORNADO_RR" then
+        if g:IsA("ScreenGui") and (g.Name == "TornadoCheats" or g.Name == "TORNADO_RR") then
             g:Destroy()
         end
     end
@@ -205,7 +207,7 @@ safe(function()
     local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
     if pg then
         for _, g in ipairs(pg:GetChildren()) do
-            if g:IsA("ScreenGui") and g.Name == "TORNADO_RR" then
+            if g:IsA("ScreenGui") and (g.Name == "TornadoCheats" or g.Name == "TORNADO_RR") then
                 g:Destroy()
             end
         end
@@ -240,7 +242,7 @@ safe(function()
 end)
 
 local gui = new("ScreenGui", {
-    Name = "TORNADO_RR",
+    Name = "TornadoCheats",
     ResetOnSpawn = false,
     IgnoreGuiInset = true,
     DisplayOrder = 9999,
@@ -282,24 +284,13 @@ new("Frame", {
 }, header)
 
 new("TextLabel", {
-    Text = "TORNADO",
+    Text = "TornadoCheats.Win",
     Font = Enum.Font.GothamBlack,
     TextSize = 15,
     TextColor3 = Color3.fromRGB(89, 194, 255),
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(12, 0),
-    Size = UDim2.new(0, 110, 1, 0),
-    TextXAlignment = Enum.TextXAlignment.Left,
-}, header)
-
-new("TextLabel", {
-    Text = "x ROB RUSH",
-    Font = Enum.Font.GothamBold,
-    TextSize = 11,
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(108, 0),
-    Size = UDim2.new(0, 120, 1, 0),
+    Size = UDim2.new(0, 240, 1, 0),
     TextXAlignment = Enum.TextXAlignment.Left,
 }, header)
 
@@ -1156,6 +1147,50 @@ local function visibleFromCamera(part, char)
     return char ~= nil and hit.Instance:IsDescendantOf(char)
 end
 
+local function sameParty(plr)
+    if plr == LocalPlayer then return true end
+    if plr.Team ~= nil and LocalPlayer.Team ~= nil and plr.Team == LocalPlayer.Team then
+        return true
+    end
+    local ids = {}
+    for i, p in ipairs({ plr, LocalPlayer }) do
+        local id = nil
+        local ok, attrs = pcall(function() return p:GetAttributes() end)
+        if ok and type(attrs) == "table" then
+            for k, v in pairs(attrs) do
+                local lk = tostring(k):lower()
+                if v ~= nil and (lk:find("party") or lk:find("squad") or lk:find("crew") or lk:find("group")) then
+                    if type(v) == "table" then
+                        if i == 1 then
+                            for _, mv in pairs(v) do
+                                if mv == LocalPlayer.Name or mv == LocalPlayer.UserId then
+                                    return true
+                                end
+                            end
+                        end
+                    else
+                        id = tostring(v)
+                        break
+                    end
+                end
+            end
+        end
+        if not id then
+            for _, d in ipairs(p:GetChildren()) do
+                if d:IsA("StringValue") or d:IsA("NumberValue") then
+                    local n = d.Name:lower()
+                    if n:find("party") or n:find("squad") or n:find("crew") then
+                        id = tostring(d.Value)
+                        break
+                    end
+                end
+            end
+        end
+        ids[i] = id
+    end
+    return ids[1] ~= nil and ids[1] == ids[2] and #ids[1] > 0
+end
+
 local function pickTarget(fovOverride)
     local cam = workspace.CurrentCamera
     if not cam then return nil end
@@ -1168,10 +1203,7 @@ local function pickTarget(fovOverride)
             local hum = plr.Character:FindFirstChildOfClass("Humanoid")
             local part = plr.Character:FindFirstChild(CFG.aimPart) or plr.Character:FindFirstChild("HumanoidRootPart")
             if hum and hum.Health > 0 and part then
-                local teamOk = true
-                if CFG.aimTeam then
-                    teamOk = plr.Team == nil or plr.Team ~= LocalPlayer.Team
-                end
+                local teamOk = not CFG.aimTeam or not sameParty(plr)
                 if teamOk then
                     local sp, onScreen = cam:WorldToViewportPoint(part.Position)
                     if onScreen then
@@ -1222,6 +1254,7 @@ end)
 --          "aim"   -> (nil, direction Vector3, cameraPos Vector3)
 -- ---------------------------------------------------------------------------
 local fireWeapon, applyWeaponHooks
+local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil }
 do
 local combatRemote
 
@@ -1343,6 +1376,8 @@ local function silentCast(spec, pelletDir)
                 and not workspace:Raycast(tryOrigin, tryDelta, losParams) then
                 origin = tryOrigin
                 delta = tryDelta
+                SHOT.manipAt = os.clock()
+                SHOT.manipPart = part
                 break
             end
         end
@@ -1352,6 +1387,8 @@ local function silentCast(spec, pelletDir)
     if dist < 0.5 or dist > range then return gunCastOrig(spec, dir) end
 
     if CFG.forceHit then
+        SHOT.forceAt = os.clock()
+        SHOT.forcePart = part
         local inc = RaycastParams.new()
         inc.FilterType = Enum.RaycastFilterType.Include
         inc.FilterDescendantsInstances = { plr.Character }
@@ -1404,7 +1441,7 @@ local function installCastHook()
     if not gf or type(gf.castPellet) ~= "function" then
         if not castWarned then
             castWarned = true
-            print("[RR] GunFeel.castPellet not found, silent aim and no spread unavailable")
+            print("[TornadoCheats.Win] GunFeel.castPellet not found, silent aim and no spread unavailable")
         end
         return
     end
@@ -1414,7 +1451,7 @@ local function installCastHook()
         castHooked = true
     elseif not castWarned then
         castWarned = true
-        print("[RR] GunFeel.castPellet is locked, silent aim and no spread unavailable")
+        print("[TornadoCheats.Win] GunFeel.castPellet is locked, silent aim and no spread unavailable")
     end
 end
 
@@ -1424,7 +1461,7 @@ local function installRecoilHooks()
     if not gf then
         if not recoilWarned then
             recoilWarned = true
-            print("[RR] GunFeel not found, no recoil unavailable")
+            print("[TornadoCheats.Win] GunFeel not found, no recoil unavailable")
         end
         return
     end
@@ -1434,7 +1471,7 @@ local function installRecoilHooks()
     if type(recoilOrig.step) ~= "function" then
         if not recoilWarned then
             recoilWarned = true
-            print("[RR] GunFeel.recoilStep not found, no recoil unavailable")
+            print("[TornadoCheats.Win] GunFeel.recoilStep not found, no recoil unavailable")
         end
         return
     end
@@ -1463,6 +1500,45 @@ applyWeaponHooks = function()
     if CFG.silentAim or CFG.noSpread then installCastHook() end
     if CFG.noRecoil then installRecoilHooks() end
 end
+end
+
+-- ---------------------------------------------------------------------------
+-- manipulation and force hit indicators
+-- ---------------------------------------------------------------------------
+do
+local manipText, forceText
+if DRAW then
+    manipText = Drawing.new("Text")
+    manipText.Size = 13
+    manipText.Center = true
+    manipText.Outline = true
+    manipText.OutlineColor = Color3.fromRGB(0, 0, 0)
+    manipText.Color = Color3.fromRGB(255, 64, 64)
+    manipText.Text = "manipulated"
+    forceText = Drawing.new("Text")
+    forceText.Size = 13
+    forceText.Center = true
+    forceText.Outline = true
+    forceText.OutlineColor = Color3.fromRGB(0, 0, 0)
+    forceText.Color = Color3.fromRGB(255, 196, 0)
+    forceText.Text = "force hit"
+end
+
+RunService.RenderStepped:Connect(function()
+    if not DRAW then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local now = os.clock()
+    local center = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+    if manipText then
+        manipText.Visible = SHOT.manipAt > 0 and now - SHOT.manipAt < 0.7
+        manipText.Position = center + Vector2.new(0, 30)
+    end
+    if forceText then
+        forceText.Visible = SHOT.forceAt > 0 and now - SHOT.forceAt < 0.7
+        forceText.Position = center + Vector2.new(0, 43)
+    end
+end)
 end
 
 local bullets = {}
@@ -2037,7 +2113,7 @@ local function applyOverlay(model)
     clearOverlay()
     local char, _, hrp = getChar()
     if not char or not hrp then
-        warn("[RR] no character for overlay")
+        warn("[TornadoCheats.Win] no character for overlay")
         return
     end
     if not model:IsA("Model") then
@@ -2065,13 +2141,13 @@ end
 loadOverlayModel = function()
     local id = tonumber(CFG.modelId)
     if not id then
-        warn("[RR] model id is not a number")
+        warn("[TornadoCheats.Win] model id is not a number")
         return
     end
     local model = fetchAsset(id)
     if not model then model = loadBundleModel(id) end
     if not model then
-        warn("[RR] could not load " .. tostring(id))
+        warn("[TornadoCheats.Win] could not load " .. tostring(id))
         return
     end
     applyOverlay(model)
@@ -2172,7 +2248,7 @@ end
 local function loadGunModel()
     local id = tonumber(CFG.gunModelId)
     if not id then
-        warn("[RR] gun model id is not a number")
+        warn("[TornadoCheats.Win] gun model id is not a number")
         return
     end
     if gunOverlay then
@@ -2182,7 +2258,7 @@ local function loadGunModel()
     local model = fetchAsset(id)
     if not model then model = loadBundleModel(id) end
     if not model then
-        warn("[RR] could not load gun model " .. tostring(id))
+        warn("[TornadoCheats.Win] could not load gun model " .. tostring(id))
         return
     end
     if not model:IsA("Model") then
@@ -2204,7 +2280,7 @@ local function loadGunModel()
     model.Parent = workspace
     gunOverlay = model
     safe(function() model:ScaleTo(CFG.gunScale) end)
-    print("[RR] gun model loaded")
+    print("[TornadoCheats.Win] gun model loaded")
 end
 
 applyGun = function()
@@ -2648,7 +2724,7 @@ local function auraStep()
             local thum = plr.Character:FindFirstChildOfClass("Humanoid")
             local troot = plr.Character:FindFirstChild("HumanoidRootPart")
             if thum and thum.Health > 0 and troot then
-                if not (CFG.auraTeam and plr.Team ~= nil and plr.Team == LocalPlayer.Team) then
+                if not (CFG.auraTeam and sameParty(plr)) then
                     local d = dist(troot.Position, root.Position)
                     if d < bestD then best = plr; bestD = d end
                 end
@@ -3007,6 +3083,8 @@ end
 -- ---------------------------------------------------------------------------
 -- orbiting 3D tag
 -- ---------------------------------------------------------------------------
+local applyTag, updateTag
+do
 local tagFolder = nil
 local tagParts = {}
 local tagLabels = {}
@@ -3023,8 +3101,8 @@ end
 
 local function buildTag()
     clearTag()
-    local text = tostring(CFG.tagText or "TORNADO.WIN")
-    if #text == 0 then text = "TORNADO.WIN" end
+    local text = tostring(CFG.tagText or "TornadoCheats.Win")
+    if #text == 0 then text = "TornadoCheats.Win" end
     if #text > 32 then text = text:sub(1, 32) end
     local n = #text
     local size = CFG.tagSize or 1
@@ -3074,19 +3152,19 @@ local function buildTag()
     tagSig = text .. "|" .. tostring(size) .. "|" .. tostring(gap) .. "|" .. tostring(radius)
 end
 
-local function applyTag()
+applyTag = function()
     if not CFG.nameTag then
         if tagFolder then clearTag() end
         return
     end
-    local text = tostring(CFG.tagText or "TORNADO.WIN")
+    local text = tostring(CFG.tagText or "TornadoCheats.Win")
     local sig = text .. "|" .. tostring(CFG.tagSize or 1) .. "|" .. tostring(CFG.tagGap or 1.1) .. "|" .. tostring(CFG.tagRadius or 3.5)
     if not tagFolder or sig ~= tagSig then
         buildTag()
     end
 end
 
-local function updateTag()
+updateTag = function()
     if not CFG.nameTag or #tagParts == 0 then return end
     local _, _, root = getChar()
     if not root then return end
@@ -3110,6 +3188,65 @@ local function updateTag()
             end
         end
     end
+end
+end
+
+-- ---------------------------------------------------------------------------
+-- dvd logo
+-- ---------------------------------------------------------------------------
+local applyDvd
+do
+local dvdLabel = new("TextLabel", {
+    Name = "RR_DVD",
+    Size = UDim2.fromOffset(280, 52),
+    Position = UDim2.fromOffset(60, 60),
+    BackgroundTransparency = 1,
+    Text = "TornadoCheats.Win",
+    Font = Enum.Font.GothamBlack,
+    TextScaled = true,
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+    TextStrokeTransparency = 0.5,
+    Visible = false,
+    ZIndex = 10,
+    Parent = gui,
+})
+local dx = 1
+local dy = 0.72
+local hue = 0
+
+applyDvd = function()
+    dvdLabel.Visible = CFG.dvdLogo == true
+end
+
+RunService.RenderStepped:Connect(function(dt)
+    if not dvdLabel.Visible then return end
+    local cam = workspace.CurrentCamera
+    local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+    local abs = dvdLabel.AbsoluteSize
+    local w = abs.X > 0 and abs.X or 150
+    local h = abs.Y > 0 and abs.Y or 64
+    local speed = CFG.dvdSpeed or 260
+    local x = dvdLabel.Position.X.Offset + dx * speed * dt
+    local y = dvdLabel.Position.Y.Offset + dy * speed * dt
+    if x < 0 then
+        x = 0
+        dx = math.abs(dx)
+    elseif x + w > vp.X then
+        x = vp.X - w
+        dx = -math.abs(dx)
+    end
+    if y < 0 then
+        y = 0
+        dy = math.abs(dy)
+    elseif y + h > vp.Y then
+        y = vp.Y - h
+        dy = -math.abs(dy)
+    end
+    dvdLabel.Position = UDim2.fromOffset(x, y)
+    hue = (hue + dt * 0.4) % 1
+    dvdLabel.TextColor3 = Color3.fromHSV(hue, 1, 1)
+end)
 end
 
 task.spawn(function()
@@ -3206,7 +3343,7 @@ end)
 local DEFAULTS = {}
 for k, v in pairs(CFG) do DEFAULTS[k] = v end
 
-local CFG_FILE = "TORNADO_RR_cfg.json"
+local CFG_FILE = "TornadoCheats_cfg.json"
 
 local function hasFileApi()
     return type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
@@ -3263,6 +3400,9 @@ local function cfgApply(data)
             local def = DEFAULTS[k]
             if def ~= nil and type(v) == type(def) then
                 if type(v) ~= "number" or v == v then
+                    if k == "tagText" and v == "TORNADO.WIN" then
+                        v = "TornadoCheats.Win"
+                    end
                     CFG[k] = v
                     n += 1
                 end
@@ -3275,22 +3415,22 @@ end
 local function saveCfg(silent)
     local s = encodeCfg()
     if not s then
-        if not silent then print("[RR] could not encode config") end
+        if not silent then print("[TornadoCheats.Win] could not encode config") end
         return false
     end
     if hasFileApi() then
         local ok = pcall(function() writefile(CFG_FILE, s) end)
         if not silent then
-            print(ok and ("[RR] config saved to " .. CFG_FILE) or "[RR] file write failed")
+            print(ok and ("[TornadoCheats.Win] config saved to " .. CFG_FILE) or "[TornadoCheats.Win] file write failed")
         end
         if ok then return true end
     end
     if type(setclipboard) == "function" then
         pcall(function() setclipboard(s) end)
-        if not silent then print("[RR] config copied to clipboard") end
+        if not silent then print("[TornadoCheats.Win] config copied to clipboard") end
         return true
     end
-    if not silent then print("[RR] no file or clipboard API") end
+    if not silent then print("[TornadoCheats.Win] no file or clipboard API") end
     return false
 end
 
@@ -3298,6 +3438,7 @@ local function readCfgText()
     if hasFileApi() then
         local ok, text = pcall(function()
             if isfile(CFG_FILE) then return readfile(CFG_FILE) end
+            if isfile("TORNADO_RR_cfg.json") then return readfile("TORNADO_RR_cfg.json") end
             return nil
         end)
         if ok and type(text) == "string" and #text > 0 then return text end
@@ -3312,21 +3453,21 @@ local function loadCfg(silent)
         if ok and type(clip) == "string" and #clip > 0 then text = clip end
     end
     if not text then
-        if not silent then print("[RR] no saved config") end
+        if not silent then print("[TornadoCheats.Win] no saved config") end
         return false
     end
     local data = decodeCfg(text)
     if not data then
-        if not silent then print("[RR] saved config is not valid JSON") end
+        if not silent then print("[TornadoCheats.Win] saved config is not valid JSON") end
         return false
     end
     local ok, n = cfgApply(data)
     if not ok then
-        if not silent then print("[RR] config had no matching keys") end
+        if not silent then print("[TornadoCheats.Win] config had no matching keys") end
         return false
     end
     refreshAll()
-    print(string.format("[RR] config loaded, %d values", n))
+    print(string.format("[TornadoCheats.Win] config loaded, %d values", n))
     return true
 end
 
@@ -3334,7 +3475,7 @@ local function resetCfg()
     for k, v in pairs(DEFAULTS) do CFG[k] = v end
     BINDS = {}
     refreshAll()
-    print("[RR] config reset to defaults")
+    print("[TornadoCheats.Win] config reset to defaults")
 end
 
 local saveQueued = false
@@ -3355,7 +3496,7 @@ local function maybeAutoLoad()
     if not data or data.autoLoad ~= true then return end
     cfgApply(data)
     refreshAll()
-    print("[RR] auto-loaded config")
+    print("[TornadoCheats.Win] auto-loaded config")
 end
 
 do
@@ -3426,12 +3567,16 @@ numberBox(vis, "Height", "tagHeight", -2, 12, 1)
 numberBox(vis, "Speed deg/s", "tagSpeed", 10, 720)
 numberBox(vis, "Size", "tagSize", 0.4, 3, 2)
 
+section(vis, "TornadoCheats.Win")
+toggle(vis, "TornadoCheats.Win logo", "dvdLogo")
+numberBox(vis, "Bounce speed", "dvdSpeed", 40, 1200)
+
 section(combat, "AIMBOT")
 toggle(combat, "Aimbot (hold RMB)", "aim")
 numberBox(combat, "Aim FOV px", "aimFov", 20, 800)
 numberBox(combat, "Smooth", "aimSmooth", 0.05, 1, 2)
 toggle(combat, "Wall check", "aimWall")
-toggle(combat, "Team check", "aimTeam")
+toggle(combat, "Party check", "aimTeam")
 toggle(combat, "FOV circle", "fovCircle")
 numberBox(combat, "Camera FOV", "fovValue", 50, 120)
 
@@ -3452,7 +3597,7 @@ section(combat, "AURA")
 toggle(combat, "Kill aura", "aura")
 numberBox(combat, "Aura range", "auraRange", 4, 60)
 toggle(combat, "Face target", "auraFace")
-toggle(combat, "Team check", "auraTeam")
+toggle(combat, "Party check", "auraTeam")
 
 section(combat, "FOV STYLE")
 colorBox(combat, "FOV color", "fovColor")
@@ -3565,37 +3710,37 @@ button(misc, "Load config", function() loadCfg(false) end)
 button(misc, "Copy config to clipboard", function()
     local s = encodeCfg()
     if not s then
-        print("[RR] could not encode config")
+        print("[TornadoCheats.Win] could not encode config")
         return
     end
     if type(setclipboard) ~= "function" then
-        print("[RR] clipboard API unavailable")
+        print("[TornadoCheats.Win] clipboard API unavailable")
         return
     end
     local ok = pcall(function() setclipboard(s) end)
-    print(ok and "[RR] config copied to clipboard" or "[RR] clipboard write failed")
+    print(ok and "[TornadoCheats.Win] config copied to clipboard" or "[TornadoCheats.Win] clipboard write failed")
 end)
 button(misc, "Load config from clipboard", function()
     if type(getclipboard) ~= "function" then
-        print("[RR] clipboard API unavailable")
+        print("[TornadoCheats.Win] clipboard API unavailable")
         return
     end
     local ok, clip = pcall(getclipboard)
     if not ok or type(clip) ~= "string" or #clip == 0 then
-        print("[RR] clipboard is empty")
+        print("[TornadoCheats.Win] clipboard is empty")
         return
     end
     local data = decodeCfg(clip)
     if not data then
-        print("[RR] clipboard is not a valid config")
+        print("[TornadoCheats.Win] clipboard is not a valid config")
         return
     end
     local applied, n = cfgApply(data)
     if applied then
         refreshAll()
-        print(string.format("[RR] config loaded from clipboard, %d values", n))
+        print(string.format("[TornadoCheats.Win] config loaded from clipboard, %d values", n))
     else
-        print("[RR] config had no matching keys")
+        print("[TornadoCheats.Win] config had no matching keys")
     end
 end)
 toggle(misc, "Auto-save on change", "autoSave")
@@ -3609,7 +3754,7 @@ button(misc, "Print active features", function()
         end
     end
     table.sort(on)
-    print("[RR] active: " .. (#on > 0 and table.concat(on, ", ") or "none"))
+    print("[TornadoCheats.Win] active: " .. (#on > 0 and table.concat(on, ", ") or "none"))
 end)
 
 section(misc, "LOOT")
@@ -3621,7 +3766,7 @@ toggle(misc, "Instant cash", "instaCash")
 numberBox(misc, "Cash range", "cashRange", 20, 2000)
 button(misc, "Take cash now", function()
     local n = takeCashNow()
-    print("[RR] cash touches sent: " .. tostring(n))
+    print("[TornadoCheats.Win] cash touches sent: " .. tostring(n))
 end)
 button(misc, "Loot everything now", instaLootNow)
 button(misc, "Teleport to nearest loot", function()
@@ -3641,20 +3786,20 @@ button(misc, "Dump remotes to console", function()
     local n = 0
     for _, d in ipairs(RS:GetDescendants()) do
         if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") or d:IsA("UnreliableRemoteEvent") then
-            print("[RR remote] " .. d:GetFullName())
+            print("[TornadoCheats.Win remote] " .. d:GetFullName())
             n += 1
         end
     end
-    print("[RR] " .. n .. " remotes")
+    print("[TornadoCheats.Win] " .. n .. " remotes")
 end)
 button(misc, "Fire nearest prompt", function()
     if type(fireproximityprompt) ~= "function" then
-        print("[RR] executor has no fireproximityprompt")
+        print("[TornadoCheats.Win] executor has no fireproximityprompt")
         return
     end
     local _, _, root = getChar()
     if not root then
-        print("[RR] no character")
+        print("[TornadoCheats.Win] no character")
         return
     end
     local best, bestD = nil, 40
@@ -3671,27 +3816,27 @@ button(misc, "Fire nearest prompt", function()
         end
     end
     if not best then
-        print("[RR] no enabled prompt within 40 studs")
+        print("[TornadoCheats.Win] no enabled prompt within 40 studs")
         return
     end
     local ok = pcall(fireproximityprompt, best)
-    print(ok and ("[RR] fired prompt on " .. best.Parent:GetFullName()) or "[RR] prompt fire failed")
+    print(ok and ("[TornadoCheats.Win] fired prompt on " .. best.Parent:GetFullName()) or "[TornadoCheats.Win] prompt fire failed")
 end)
 button(misc, "Diagnose interactions", function()
     local _, hum, root = getChar()
     local cam = workspace.CurrentCamera
     local box = UserInputService:GetFocusedTextBox()
-    print("[RR diag] focused textbox: " .. (box and box:GetFullName() or "none"))
-    print("[RR diag] camera type: " .. tostring(cam and cam.CameraType) .. " subject: " .. tostring(cam and cam.CameraSubject))
+    print("[TornadoCheats.Win diag] focused textbox: " .. (box and box:GetFullName() or "none"))
+    print("[TornadoCheats.Win diag] camera type: " .. tostring(cam and cam.CameraType) .. " subject: " .. tostring(cam and cam.CameraSubject))
     if hum then
-        print(string.format("[RR diag] humanoid hp=%.0f speed=%.1f jump=%.1f sit=%s platform=%s",
+        print(string.format("[TornadoCheats.Win diag] humanoid hp=%.0f speed=%.1f jump=%.1f sit=%s platform=%s",
             hum.Health, hum.WalkSpeed, hum.JumpPower, tostring(hum.Sit), tostring(hum.PlatformStand)))
     else
-        print("[RR diag] humanoid: none")
+        print("[TornadoCheats.Win diag] humanoid: none")
     end
-    print("[RR diag] root anchored: " .. tostring(root and root.Anchored))
-    print("[RR diag] respawn time: " .. tostring(Players.RespawnTime))
-    print("[RR diag] mouse icon: " .. tostring(UserInputService.MouseIconEnabled) .. " behavior: " .. tostring(UserInputService.MouseBehavior))
+    print("[TornadoCheats.Win diag] root anchored: " .. tostring(root and root.Anchored))
+    print("[TornadoCheats.Win diag] respawn time: " .. tostring(Players.RespawnTime))
+    print("[TornadoCheats.Win diag] mouse icon: " .. tostring(UserInputService.MouseIconEnabled) .. " behavior: " .. tostring(UserInputService.MouseBehavior))
     local n, near = 0, ""
     if root then
         for _, d in ipairs(workspace:GetDescendants()) do
@@ -3709,7 +3854,7 @@ button(misc, "Diagnose interactions", function()
             end
         end
     end
-    print(string.format("[RR diag] prompts within 30 studs: %d%s", n, near))
+    print(string.format("[TornadoCheats.Win diag] prompts within 30 studs: %d%s", n, near))
     local guis = 0
     local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
     if pg then
@@ -3717,12 +3862,12 @@ button(misc, "Diagnose interactions", function()
             if g:IsA("ScreenGui") and g.Enabled then guis += 1 end
         end
     end
-    print("[RR diag] PlayerGui screen guis: " .. guis .. ", cheat menu visible: " .. tostring(main.Visible))
+    print("[TornadoCheats.Win diag] PlayerGui screen guis: " .. guis .. ", cheat menu visible: " .. tostring(main.Visible))
     local on = {}
     for k, v in pairs(CFG) do
         if type(v) == "boolean" and v and k ~= "hideInVehicle" then on[#on + 1] = k end
     end
-    print("[RR diag] active flags: " .. (#on > 0 and table.concat(on, ",") or "none"))
+    print("[TornadoCheats.Win diag] active flags: " .. (#on > 0 and table.concat(on, ",") or "none"))
 end)
 button(misc, "Panic reset", function()
     for k, v in pairs(CFG) do
@@ -3761,7 +3906,7 @@ button(misc, "Panic reset", function()
     end
     clearAllEsp()
     refreshAll()
-    print("[RR] panic reset, all features off")
+    print("[TornadoCheats.Win] panic reset, all features off")
 end)
 button(misc, "Rejoin", function()
     TeleportService:Teleport(game.PlaceId, LocalPlayer)
@@ -3895,6 +4040,9 @@ refreshers[#refreshers + 1] = function()
     safe(applyTag)
 end
 refreshers[#refreshers + 1] = function()
+    safe(applyDvd)
+end
+refreshers[#refreshers + 1] = function()
     safe(applyWeaponHooks)
 end
 refreshers[#refreshers + 1] = function()
@@ -3942,10 +4090,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
             listeningKey = nil
             if input.KeyCode == Enum.KeyCode.Escape then
                 BINDS[action] = nil
-                print("[RR] bind cleared: " .. (toggleLabels[action] or action))
+                print("[TornadoCheats.Win] bind cleared: " .. (toggleLabels[action] or action))
             else
                 BINDS[action] = input.KeyCode
-                print("[RR] bind set: " .. (toggleLabels[action] or action) .. " = " .. input.KeyCode.Name)
+                print("[TornadoCheats.Win] bind set: " .. (toggleLabels[action] or action) .. " = " .. input.KeyCode.Name)
             end
             refreshAll()
         end
@@ -3991,4 +4139,4 @@ showPage("visuals")
 safe(scanLoot)
 refreshAll()
 safe(maybeAutoLoad)
-print("[RR] TORNADO x ROB RUSH v3.0 loaded. RightShift hides the menu.")
+print("[TornadoCheats.Win] loaded. RightShift or the T button opens the menu.")
