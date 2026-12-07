@@ -477,6 +477,7 @@ end
 local refreshers = {}
 local onRefresh = nil
 local function refreshAll()
+    if CFG.silentAim then CFG.aim = false end
     for _, fn in ipairs(refreshers) do safe(fn) end
     if onRefresh then safe(onRefresh) end
 end
