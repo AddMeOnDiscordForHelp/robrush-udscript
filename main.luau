@@ -40,7 +40,7 @@ local CFG = {
     nameTag = false,
     tagText = "TornadoCheats.Win",
     tagCopies = 2,
-    tagGap = 1.1,
+    tagGap = 1.75,
     tagRadius = 3.5,
     tagHeight = 3.5,
     tagSpeed = 90,
@@ -117,12 +117,12 @@ local CFG = {
     noSpread = false,
     fly = false,
     flySpeed = 60,
-    noclip = false,
     flight = false,
     flightSpeed = 60,
     autoEnterCar = false,
     enterCarRange = 200,
     unlockDoors = false,
+    emoteTakeL = false,
     spinbot = false,
     spinSpeed = 720,
     modelScale = 1,
@@ -264,34 +264,34 @@ if not (pcall(function() gui.Parent = game:GetService("CoreGui") end) and gui.Pa
 end
 
 local main = new("Frame", {
-    Size = UDim2.fromOffset(650, 470),
+    Size = UDim2.fromOffset(840, 540),
     Position = UDim2.new(0, 12, 0, 12),
-    BackgroundColor3 = Color3.fromRGB(10, 14, 22),
+    BackgroundColor3 = Color3.fromRGB(22, 21, 27),
     BorderSizePixel = 0,
     Visible = false,
 }, gui)
-new("UICorner", { CornerRadius = UDim.new(0, 10) }, main)
-new("UIStroke", { Color = Color3.fromRGB(38, 54, 80), Thickness = 1 }, main)
+new("UICorner", { CornerRadius = UDim.new(0, 15) }, main)
+new("UIStroke", { Color = Color3.fromRGB(42, 40, 52), Thickness = 1 }, main)
 local uiScale = new("UIScale", { Scale = 1 }, main)
 
 local function applyUiScale()
     local cam = workspace.CurrentCamera
     local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-    local auto = math.clamp(math.min(vp.X / 760, vp.Y / 540), 0.6, 1)
+    local auto = math.clamp(math.min(vp.X / 940, vp.Y / 620), 0.55, 1)
     uiScale.Scale = auto * (CFG.uiScale or 1)
 end
 
 local header = new("Frame", {
-    Size = UDim2.new(1, 0, 0, 48),
-    BackgroundColor3 = Color3.fromRGB(12, 19, 31),
+    Size = UDim2.new(1, 0, 0, 45),
+    BackgroundColor3 = Color3.fromRGB(25, 24, 30),
     BorderSizePixel = 0,
 }, main)
-new("UICorner", { CornerRadius = UDim.new(0, 10) }, header)
+new("UICorner", { CornerRadius = UDim.new(0, 15) }, header)
 
 new("Frame", {
     Size = UDim2.new(1, 0, 0, 2),
-    Position = UDim2.new(0, 0, 0, 46),
-    BackgroundColor3 = Color3.fromRGB(47, 155, 255),
+    Position = UDim2.new(0, 0, 0, 43),
+    BackgroundColor3 = Color3.fromRGB(255, 79, 216),
     BorderSizePixel = 0,
 }, header)
 
@@ -299,7 +299,7 @@ new("TextLabel", {
     Text = "TornadoCheats.Win",
     Font = Enum.Font.GothamBlack,
     TextSize = 15,
-    TextColor3 = Color3.fromRGB(89, 194, 255),
+    TextColor3 = Color3.fromRGB(255, 120, 226),
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(12, 0),
     Size = UDim2.new(0, 240, 1, 0),
@@ -310,7 +310,7 @@ new("TextLabel", {
     Text = "v3.0",
     Font = Enum.Font.Gotham,
     TextSize = 10,
-    TextColor3 = Color3.fromRGB(127, 147, 173),
+    TextColor3 = Color3.fromRGB(140, 136, 152),
     BackgroundTransparency = 1,
     Position = UDim2.new(1, -80, 0, 0),
     Size = UDim2.fromOffset(40, 38),
@@ -321,7 +321,7 @@ local hideBtn = new("TextButton", {
     Text = "-",
     Font = Enum.Font.GothamBold,
     TextSize = 16,
-    TextColor3 = Color3.fromRGB(127, 147, 173),
+    TextColor3 = Color3.fromRGB(140, 136, 152),
     BackgroundTransparency = 1,
     Size = UDim2.fromOffset(34, 38),
     Position = UDim2.new(1, -34, 0, 0),
@@ -335,8 +335,8 @@ local floatBtn = new("TextButton", {
     Text = "T",
     Font = Enum.Font.GothamBlack,
     TextSize = 16,
-    TextColor3 = Color3.fromRGB(143, 208, 255),
-    BackgroundColor3 = Color3.fromRGB(12, 19, 31),
+    TextColor3 = Color3.fromRGB(255, 182, 238),
+    BackgroundColor3 = Color3.fromRGB(25, 24, 30),
     BackgroundTransparency = 0.15,
     BorderSizePixel = 0,
     Size = UDim2.fromOffset(36, 36),
@@ -344,7 +344,7 @@ local floatBtn = new("TextButton", {
     ZIndex = 50,
 }, gui)
 new("UICorner", { CornerRadius = UDim.new(0, 8) }, floatBtn)
-new("UIStroke", { Color = Color3.fromRGB(47, 155, 255), Thickness = 1 }, floatBtn)
+new("UIStroke", { Color = Color3.fromRGB(255, 79, 216), Thickness = 1 }, floatBtn)
 floatBtn.MouseButton1Click:Connect(function()
     releaseFocus()
     main.Visible = not main.Visible
@@ -372,14 +372,14 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 new("Frame", {
-    Size = UDim2.new(0, 1, 1, -48),
-    Position = UDim2.fromOffset(130, 48),
+    Size = UDim2.new(0, 1, 1, -45),
+    Position = UDim2.fromOffset(150, 45),
     BackgroundColor3 = Color3.fromRGB(27, 38, 56),
     BorderSizePixel = 0,
 }, main)
 
 local tabBar = new("Frame", {
-    Size = UDim2.new(0, 130, 1, -48),
+    Size = UDim2.new(0, 150, 1, -45),
     Position = UDim2.fromOffset(0, 48),
     BackgroundTransparency = 1,
 }, main)
@@ -390,14 +390,14 @@ new("UIListLayout", {
 new("UIPadding", { PaddingTop = UDim.new(0, 7) }, tabBar)
 
 local content = new("Frame", {
-    Size = UDim2.new(1, -142, 1, -58),
-    Position = UDim2.fromOffset(142, 48),
+    Size = UDim2.new(1, -162, 1, -55),
+    Position = UDim2.fromOffset(162, 45),
     BackgroundTransparency = 1,
 }, main)
 
 local footer = new("Frame", {
-    Size = UDim2.new(1, -154, 0, 16),
-    Position = UDim2.new(0, 142, 1, -20),
+    Size = UDim2.new(1, -174, 0, 16),
+    Position = UDim2.new(0, 162, 1, -18),
     BackgroundTransparency = 1,
 }, main)
 local footerLabel = new("TextLabel", {
@@ -423,7 +423,7 @@ local function makePage(name)
         ScrollBarThickness = 3,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarImageColor3 = Color3.fromRGB(47, 155, 255),
+        ScrollBarImageColor3 = Color3.fromRGB(255, 79, 216),
         Visible = false,
     }, content)
     new("UIListLayout", {
@@ -442,11 +442,11 @@ local function showPage(name)
         local mark = tabMarks[n]
         if mark then mark.Visible = (n == name) end
         if n == name then
-            b.BackgroundColor3 = Color3.fromRGB(24, 44, 72)
-            b.TextColor3 = Color3.fromRGB(143, 208, 255)
+            b.BackgroundColor3 = Color3.fromRGB(58, 30, 54)
+            b.TextColor3 = Color3.fromRGB(255, 182, 238)
         else
-            b.BackgroundColor3 = Color3.fromRGB(16, 24, 38)
-            b.TextColor3 = Color3.fromRGB(127, 147, 173)
+            b.BackgroundColor3 = Color3.fromRGB(22, 21, 27)
+            b.TextColor3 = Color3.fromRGB(140, 136, 152)
         end
     end
 end
@@ -462,8 +462,8 @@ local function tabButton(name, label)
         Text = label,
         Font = Enum.Font.GothamBold,
         TextSize = 11,
-        TextColor3 = Color3.fromRGB(127, 147, 173),
-        BackgroundColor3 = Color3.fromRGB(16, 24, 38),
+        TextColor3 = Color3.fromRGB(140, 136, 152),
+        BackgroundColor3 = Color3.fromRGB(22, 21, 27),
         BorderSizePixel = 0,
         Size = UDim2.new(1, -14, 0, 30),
         LayoutOrder = ord(),
@@ -474,7 +474,7 @@ local function tabButton(name, label)
     tabMarks[name] = new("Frame", {
         Size = UDim2.new(0, 2, 0, 16),
         Position = UDim2.fromOffset(6, 7),
-        BackgroundColor3 = Color3.fromRGB(47, 155, 255),
+        BackgroundColor3 = Color3.fromRGB(255, 79, 216),
         BorderSizePixel = 0,
         Visible = false,
     }, b)
@@ -501,14 +501,14 @@ local function section(parent, text)
     new("Frame", {
         Size = UDim2.new(0, 3, 1, -6),
         Position = UDim2.new(0, 0, 0, 3),
-        BackgroundColor3 = Color3.fromRGB(47, 155, 255),
+        BackgroundColor3 = Color3.fromRGB(255, 79, 216),
         BorderSizePixel = 0,
     }, f)
     new("TextLabel", {
         Text = text,
         Font = Enum.Font.GothamBold,
         TextSize = 10,
-        TextColor3 = Color3.fromRGB(111, 168, 220),
+        TextColor3 = Color3.fromRGB(210, 150, 205),
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(10, 0),
         Size = UDim2.new(1, -10, 1, 0),
@@ -520,7 +520,7 @@ end
 local function row(parent)
     return new("Frame", {
         Size = UDim2.new(1, 0, 0, 28),
-        BackgroundColor3 = Color3.fromRGB(12, 19, 30),
+        BackgroundColor3 = Color3.fromRGB(14, 14, 17),
         BorderSizePixel = 0,
         LayoutOrder = ord(),
     }, parent)
@@ -531,56 +531,75 @@ local listeningKey = nil
 local toggleLabels = {}
 
 local function toggle(parent, label, key)
-    local r = row(parent)
-    new("UICorner", { CornerRadius = UDim.new(0, 6) }, r)
+    local r = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 27),
+        BackgroundTransparency = 1,
+        LayoutOrder = ord(),
+    }, parent)
     toggleLabels[key] = label
-    new("TextLabel", {
+    local box = new("Frame", {
+        BackgroundColor3 = Color3.fromRGB(14, 14, 17),
+        BorderSizePixel = 0,
+        Size = UDim2.fromOffset(17, 17),
+        Position = UDim2.new(0, 0, 0.5, -8),
+    }, r)
+    new("UICorner", { CornerRadius = UDim.new(0, 3) }, box)
+    local fill = new("Frame", {
+        BackgroundColor3 = Color3.fromRGB(255, 79, 216),
+        BorderSizePixel = 0,
+        Size = UDim2.fromScale(1, 1),
+    }, box)
+    new("UICorner", { CornerRadius = UDim.new(0, 2) }, fill)
+    new("UIGradient", {
+        Color = ColorSequence.new(Color3.fromRGB(255, 79, 216), Color3.fromRGB(204, 63, 173)),
+        Rotation = 90,
+        Parent = fill,
+    })
+    local tick = new("TextLabel", {
+        Text = "✓",
+        Font = Enum.Font.GothamBold,
+        TextSize = 14,
+        TextColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = 1,
+        Size = UDim2.fromScale(1, 1),
+    }, box)
+    local lbl = new("TextLabel", {
         Text = label,
         RichText = true,
         Font = Enum.Font.Gotham,
-        TextSize = 12,
-        TextColor3 = Color3.fromRGB(198, 211, 227),
+        TextSize = 15,
+        TextColor3 = Color3.new(1, 1, 1),
+        TextTransparency = 0.45,
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(8, 0),
-        Size = UDim2.new(1, -156, 1, 0),
+        Position = UDim2.fromOffset(25, 0),
+        Size = UDim2.new(1, -105, 1, 0),
         TextXAlignment = Enum.TextXAlignment.Left,
     }, r)
     local bindBtn = new("TextButton", {
         Text = "BIND",
         Font = Enum.Font.Code,
-        TextSize = 9,
-        TextColor3 = Color3.fromRGB(111, 168, 220),
-        BackgroundColor3 = Color3.fromRGB(18, 28, 46),
-        BorderSizePixel = 0,
-        Size = UDim2.fromOffset(46, 18),
-        Position = UDim2.new(1, -104, 0.5, -9),
-    }, r)
-    new("UICorner", { CornerRadius = UDim.new(0, 4) }, bindBtn)
-    local btn = new("TextButton", {
-        Text = "OFF",
-        Font = Enum.Font.GothamBold,
         TextSize = 10,
-        TextColor3 = Color3.fromRGB(127, 147, 173),
-        BackgroundColor3 = Color3.fromRGB(22, 35, 58),
+        TextColor3 = Color3.fromRGB(140, 136, 152),
+        BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Size = UDim2.fromOffset(46, 20),
-        Position = UDim2.new(1, -54, 0.5, -10),
+        Size = UDim2.fromOffset(50, 18),
+        Position = UDim2.new(1, -54, 0.5, -9),
     }, r)
-    new("UICorner", { CornerRadius = UDim.new(0, 10) }, btn)
+    local hit = new("TextButton", {
+        Text = "",
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, -56, 1, 0),
+    }, r)
     local function paint()
-        if CFG[key] then
-            btn.Text = "ON"
-            btn.TextColor3 = Color3.fromRGB(110, 231, 168)
-            btn.BackgroundColor3 = Color3.fromRGB(20, 52, 44)
-        else
-            btn.Text = "OFF"
-            btn.TextColor3 = Color3.fromRGB(127, 147, 173)
-            btn.BackgroundColor3 = Color3.fromRGB(22, 35, 58)
-        end
+        local on = CFG[key] == true
+        fill.Visible = on
+        tick.Visible = on
+        lbl.TextTransparency = on and 0.1 or 0.45
         local k = BINDS[key]
         bindBtn.Text = k and k.Name or "BIND"
     end
-    btn.MouseButton1Click:Connect(function()
+    hit.MouseButton1Click:Connect(function()
         CFG[key] = not CFG[key]
         paint()
         refreshAll()
@@ -602,40 +621,89 @@ local function numberBox(parent, label, key, min, max, decimals)
         end
         return tostring(math.floor(v))
     end
-    local r = row(parent)
-    new("UICorner", { CornerRadius = UDim.new(0, 6) }, r)
+    local r = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 42),
+        BackgroundTransparency = 1,
+        LayoutOrder = ord(),
+    }, parent)
     new("TextLabel", {
         Text = label,
         Font = Enum.Font.Gotham,
-        TextSize = 12,
-        TextColor3 = Color3.fromRGB(198, 211, 227),
+        TextSize = 15,
+        TextColor3 = Color3.new(1, 1, 1),
+        TextTransparency = 0.45,
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(8, 0),
-        Size = UDim2.new(1, -90, 1, 0),
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(0.7, 0, 0, 18),
         TextXAlignment = Enum.TextXAlignment.Left,
     }, r)
-    local box = new("TextBox", {
+    local val = new("TextLabel", {
         Text = fmt(CFG[key]),
-        Font = Enum.Font.Code,
-        TextSize = 12,
-        TextColor3 = Color3.fromRGB(143, 208, 255),
-        BackgroundColor3 = Color3.fromRGB(22, 35, 58),
-        BorderSizePixel = 0,
-        Size = UDim2.fromOffset(70, 20),
-        Position = UDim2.new(1, -78, 0.5, -10),
-        TextXAlignment = Enum.TextXAlignment.Center,
-        ClearTextOnFocus = false,
+        Font = Enum.Font.Gotham,
+        TextSize = 13,
+        TextColor3 = Color3.new(1, 1, 1),
+        TextTransparency = 0.7,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0.7, 0, 0, 0),
+        Size = UDim2.new(0.3, 0, 0, 18),
+        TextXAlignment = Enum.TextXAlignment.Right,
     }, r)
-    new("UICorner", { CornerRadius = UDim.new(0, 5) }, box)
-    box.FocusLost:Connect(function()
-        local n = tonumber(box.Text)
-        if n then CFG[key] = math.clamp(n, min, max) end
-        box.Text = fmt(CFG[key])
-        refreshAll()
+    local track = new("Frame", {
+        BackgroundColor3 = Color3.fromRGB(14, 14, 17),
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 6),
+        Position = UDim2.fromOffset(0, 24),
+    }, r)
+    new("UICorner", { CornerRadius = UDim.new(0, 3) }, track)
+    local fillBar = new("Frame", {
+        BackgroundColor3 = Color3.fromRGB(255, 79, 216),
+        BorderSizePixel = 0,
+        Size = UDim2.new(0, 0, 1, 0),
+    }, track)
+    new("UICorner", { CornerRadius = UDim.new(0, 3) }, fillBar)
+    new("UIGradient", {
+        Color = ColorSequence.new(Color3.fromRGB(255, 79, 216), Color3.fromRGB(204, 63, 173)),
+        Parent = fillBar,
+    })
+    local function sync()
+        local a = (CFG[key] - min) / math.max(max - min, 1e-6)
+        fillBar.Size = UDim2.new(math.clamp(a, 0, 1), 0, 1, 0)
+        val.Text = fmt(CFG[key])
+    end
+    local dragging = false
+    local function apply(input)
+        local size = track.AbsoluteSize
+        if size.X <= 0 then return end
+        local a = math.clamp((input.Position.X - track.AbsolutePosition.X) / size.X, 0, 1)
+        local v = min + a * (max - min)
+        if decimals == 0 then v = math.floor(v + 0.5) end
+        CFG[key] = math.clamp(v, min, max)
+        sync()
+    end
+    track.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            apply(input)
+        end
     end)
-    table.insert(refreshers, function()
-        if not box:IsFocused() then box.Text = fmt(CFG[key]) end
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch) then
+            apply(input)
+        end
     end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            if dragging then
+                dragging = false
+                refreshAll()
+            end
+        end
+    end)
+    sync()
+    table.insert(refreshers, sync)
     return r
 end
 
@@ -646,7 +714,7 @@ local function textBox(parent, label, key)
         Text = label,
         Font = Enum.Font.Gotham,
         TextSize = 12,
-        TextColor3 = Color3.fromRGB(198, 211, 227),
+        TextColor3 = Color3.fromRGB(231, 231, 238),
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(8, 0),
         Size = UDim2.new(1, -140, 1, 0),
@@ -656,8 +724,8 @@ local function textBox(parent, label, key)
         Text = tostring(CFG[key]),
         Font = Enum.Font.Code,
         TextSize = 12,
-        TextColor3 = Color3.fromRGB(143, 208, 255),
-        BackgroundColor3 = Color3.fromRGB(22, 35, 58),
+        TextColor3 = Color3.fromRGB(255, 182, 238),
+        BackgroundColor3 = Color3.fromRGB(34, 32, 42),
         BorderSizePixel = 0,
         Size = UDim2.fromOffset(120, 20),
         Position = UDim2.new(1, -128, 0.5, -10),
@@ -686,7 +754,7 @@ local HUE_SEQ = ColorSequence.new({
 local function colorBox(parent, label, key)
     local r = new("Frame", {
         Size = UDim2.new(1, 0, 0, 32),
-        BackgroundColor3 = Color3.fromRGB(12, 19, 30),
+        BackgroundColor3 = Color3.fromRGB(14, 14, 17),
         BorderSizePixel = 0,
         LayoutOrder = ord(),
     }, parent)
@@ -695,7 +763,7 @@ local function colorBox(parent, label, key)
         Text = label,
         Font = Enum.Font.Gotham,
         TextSize = 12,
-        TextColor3 = Color3.fromRGB(198, 211, 227),
+        TextColor3 = Color3.fromRGB(231, 231, 238),
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(8, 0),
         Size = UDim2.new(0, 86, 1, 0),
@@ -719,7 +787,7 @@ local function colorBox(parent, label, key)
         ZIndex = 2,
     }, bar)
     new("UICorner", { CornerRadius = UDim.new(0, 6) }, knob)
-    new("UIStroke", { Color = Color3.fromRGB(8, 12, 20), Thickness = 2 }, knob)
+    new("UIStroke", { Color = Color3.fromRGB(10, 10, 13), Thickness = 2 }, knob)
     local swatch = new("Frame", {
         Size = UDim2.fromOffset(28, 18),
         Position = UDim2.new(1, -36, 0.5, -9),
@@ -727,7 +795,7 @@ local function colorBox(parent, label, key)
         BorderSizePixel = 0,
     }, r)
     new("UICorner", { CornerRadius = UDim.new(0, 4) }, swatch)
-    new("UIStroke", { Color = Color3.fromRGB(50, 70, 100), Thickness = 1 }, swatch)
+    new("UIStroke", { Color = Color3.fromRGB(60, 58, 70), Thickness = 1 }, swatch)
 
     local dragging = false
     local function apply(input)
@@ -776,8 +844,8 @@ local function button(parent, text, fn)
         Text = text,
         Font = Enum.Font.GothamBold,
         TextSize = 11,
-        TextColor3 = Color3.fromRGB(207, 227, 247),
-        BackgroundColor3 = Color3.fromRGB(22, 35, 58),
+        TextColor3 = Color3.fromRGB(235, 235, 242),
+        BackgroundColor3 = Color3.fromRGB(34, 32, 42),
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 26),
         LayoutOrder = ord(),
@@ -1268,7 +1336,7 @@ end)
 --          "aim"   -> (nil, direction Vector3, cameraPos Vector3)
 -- ---------------------------------------------------------------------------
 local fireWeapon, applyWeaponHooks, weaponStatus
-local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil, tracers = {} }
+local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil, tracers = {}, lastTracerAt = 0, simUntil = 0, lastTapAt = 0 }
 do
 local combatRemote
 
@@ -1321,6 +1389,7 @@ local virtualClicking = false
 local function virtualClick()
     if virtualClicking then return false end
     virtualClicking = true
+    SHOT.simUntil = os.clock() + 0.15
     if type(mouse1click) == "function" then
         if pcall(mouse1click) then
             virtualClicking = false
@@ -1519,6 +1588,9 @@ local patchedCast, patchedCastAlt
 
 local function emitTracer(spec, hit)
     if not CFG.bulletTracer or not hit or not hit.Position then return end
+    local now = os.clock()
+    if now - SHOT.lastTracerAt < 0.05 then return end
+    SHOT.lastTracerAt = now
     local from = nil
     if typeof(spec) == "table" and typeof(spec.origin) == "Vector3" then
         from = spec.origin
@@ -1533,7 +1605,6 @@ local function emitTracer(spec, hit)
     end
     local list = SHOT.tracers
     list[#list + 1] = { from = from, to = hit.Position, at = os.clock() }
-    if #list > 40 then table.remove(list, 1) end
 end
 
 local function makePatched(orig)
@@ -1548,7 +1619,10 @@ local function makePatched(orig)
             emitTracer(spec, a)
             return a, b
         end
-        local r1, r2 = orig(table.unpack(args, 1, args.n))
+        inCast = true
+        local ok2, r1, r2 = pcall(orig, table.unpack(args, 1, args.n))
+        inCast = false
+        if not ok2 then return nil end
         emitTracer(spec, r1)
         return r1, r2
     end
@@ -2230,45 +2304,6 @@ LocalPlayer.CharacterAdded:Connect(function()
 end)
 end
 
--- ---------------------------------------------------------------------------
--- noclip (player)
--- ---------------------------------------------------------------------------
-local applyNoclip
-do
-local noclipConn, noclipOrig = nil, {}
-applyNoclip = function()
-    if CFG.noclip then
-        if not noclipConn then
-            noclipConn = RunService.Stepped:Connect(function()
-                local char = LocalPlayer.Character
-                if not char then return end
-                for _, p in ipairs(char:GetDescendants()) do
-                    if p:IsA("BasePart") then
-                        if noclipOrig[p] == nil then
-                            noclipOrig[p] = p.CanCollide
-                        end
-                        if p.CanCollide then
-                            p.CanCollide = false
-                        end
-                    end
-                end
-            end)
-        end
-    else
-        if noclipConn then
-            safe(function() noclipConn:Disconnect() end)
-            noclipConn = nil
-        end
-        for p, orig in pairs(noclipOrig) do
-            if p.Parent and p:IsA("BasePart") then
-                safe(function() p.CanCollide = orig end)
-            end
-        end
-        noclipOrig = {}
-    end
-end
-end
-
 local fetchAsset, loadBundleModel
 do
 fetchAsset = function(id)
@@ -2919,6 +2954,133 @@ task.spawn(function()
 end)
 end
 
+-- ---------------------------------------------------------------------------
+-- emotes
+-- ---------------------------------------------------------------------------
+local applyEmote
+do
+local anim, track, boundChar = nil, nil, nil
+local EMOTE_ID = "124573621747512"
+local candidates = nil
+local playEmoteAt = 0
+
+local function fetchText(url)
+    local ok, body = pcall(function() return game:HttpGet(url) end)
+    if ok and type(body) == "string" and #body > 0 then return body end
+    return nil
+end
+
+local function buildCandidates()
+    local list, seen = {}, {}
+    local function add(id)
+        id = tostring(id or "")
+        if id ~= "" and id ~= "0" and not seen[id] then
+            seen[id] = true
+            list[#list + 1] = id
+        end
+    end
+    add(EMOTE_ID)
+    local ok, desc = pcall(function()
+        return Players:GetHumanoidDescriptionFromUserId(LocalPlayer.UserId)
+    end)
+    if ok and desc then
+        for i = 1, 8 do
+            local id = desc["Emote" .. i]
+            if type(id) == "number" and id > 0 then add(id) end
+        end
+    end
+    local html = fetchText("https://www.roblox.com/catalog/" .. EMOTE_ID)
+    if html then
+        for id in html:gmatch("rbxassetid://(%d+)") do add(id) end
+        for id in html:gmatch('"animationId"%s*:%s*(%d+)') do add(id) end
+    end
+    local details = fetchText("https://catalog.roblox.com/v1/catalog/items/" .. EMOTE_ID .. "/details")
+    if details then
+        for id in details:gmatch('"assetId"%s*:%s*(%d+)') do add(id) end
+        for id in details:gmatch('"animationId"%s*:%s*(%d+)') do add(id) end
+    end
+    return list
+end
+
+local function stopEmote()
+    if track then safe(function() track:Stop() end) end
+    if anim then safe(function() anim:Destroy() end) end
+    anim, track, boundChar = nil, nil, nil
+    playEmoteAt = 0
+end
+
+local function tryAnimation(hum, animator, char, id)
+    local a = new("Animation", {
+        Name = "TornadoCheats_Emote",
+        AnimationId = "rbxassetid://" .. id,
+        Parent = hum,
+    })
+    local okL, t = pcall(function() return animator:LoadAnimation(a) end)
+    if okL and t then
+        t.Looped = true
+        t.Priority = Enum.AnimationPriority.Action4
+        local okP = pcall(function() t:Play(0.2) end)
+        if okP then
+            task.wait(0.3)
+            if t.IsPlaying and t.Length > 0 then
+                anim, track, boundChar = a, t, char
+                print("[TornadoCheats.Win] Take The L playing, animation " .. id)
+                return true
+            end
+        end
+        safe(function() t:Stop() end)
+    end
+    safe(function() a:Destroy() end)
+    return false
+end
+
+applyEmote = function()
+    if not CFG.emoteTakeL then
+        if anim or track then stopEmote() end
+        return
+    end
+    local char, hum = getChar()
+    if not char or not hum then
+        if anim or track then stopEmote() end
+        return
+    end
+    if anim and boundChar == char and track and track.IsPlaying then
+        return
+    end
+    if not anim and playEmoteAt > 0 and os.clock() - playEmoteAt < 2.5 then
+        return
+    end
+    stopEmote()
+    local animator = hum:FindFirstChildOfClass("Animator")
+    if not animator then
+        animator = new("Animator", { Parent = hum })
+    end
+    if not candidates then
+        candidates = buildCandidates()
+    end
+    for i = 1, math.min(#candidates, 6) do
+        if tryAnimation(hum, animator, char, candidates[i]) then
+            return
+        end
+    end
+    local okE, err = pcall(function() hum:PlayEmote("Take The L") end)
+    if okE then
+        print("[TornadoCheats.Win] Take The L played through PlayEmote")
+        playEmoteAt = os.clock()
+        boundChar = char
+    else
+        print("[TornadoCheats.Win] emote failed: " .. tostring(err))
+    end
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if CFG.emoteTakeL then safe(applyEmote) end
+    end
+end)
+end
+
 local nearestLoot, instaLootNow, takeCashNow
 do
 local lootCache = {}
@@ -3273,10 +3435,19 @@ local function auraStep()
         end
     end
 end
-
 local tracerLines = {}
 local tracerOrbs = {}
-local tracerParts = {}
+local tracerVfx = {}
+local is3DStyle = { beam = true, laser = true, energy = true, ribbon3d = true }
+
+local function destroyVfx(key)
+    local entry = tracerVfx[key]
+    if not entry then return end
+    for _, p in pairs(entry) do
+        if p and p.Parent then safe(function() p:Destroy() end) end
+    end
+    tracerVfx[key] = nil
+end
 
 local function clearTracerEntry(b)
     if tracerLines[b] then
@@ -3287,21 +3458,87 @@ local function clearTracerEntry(b)
         safe(function() tracerOrbs[b]:Remove() end)
         tracerOrbs[b] = nil
     end
-    if tracerParts[b] then
-        safe(function() tracerParts[b]:Destroy() end)
-        tracerParts[b] = nil
+    destroyVfx(b)
+end
+
+local function placeVfx(key, from, to)
+    local style = CFG.tracerStyle
+    local d = to - from
+    if d.Magnitude < 0.1 then return end
+    local entry = tracerVfx[key]
+    if not entry then
+        local p0 = new("Part", {
+            Name = "TornadoTracerA",
+            Size = Vector3.new(0.05, 0.05, 0.05),
+            Transparency = 1,
+            CanCollide = false,
+            CanTouch = false,
+            CanQuery = false,
+            CastShadow = false,
+            Anchored = true,
+            Parent = workspace,
+        })
+        local p1 = new("Part", {
+            Name = "TornadoTracerB",
+            Size = Vector3.new(0.05, 0.05, 0.05),
+            Transparency = 1,
+            CanCollide = false,
+            CanTouch = false,
+            CanQuery = false,
+            CastShadow = false,
+            Anchored = true,
+            Parent = workspace,
+        })
+        local a0 = new("Attachment", { Parent = p0 })
+        local a1 = new("Attachment", { Parent = p1 })
+        local beam = new("Beam", {
+            Name = "TornadoBeam",
+            Attachment0 = a0,
+            Attachment1 = a1,
+            Segments = 1,
+            FaceCamera = (style == "ribbon3d"),
+            Parent = p0,
+        })
+        if style == "laser" then
+            beam.Width0 = 0.12
+            beam.Width1 = 0.12
+            beam.LightEmission = 1
+            beam.Transparency = NumberSequence.new(0)
+        elseif style == "energy" then
+            beam.Width0 = 0.7
+            beam.Width1 = 0.7
+            beam.LightEmission = 1
+            beam.Transparency = NumberSequence.new(0.35)
+        elseif style == "ribbon3d" then
+            beam.Width0 = 0.5
+            beam.Width1 = 0.5
+            beam.LightEmission = 0.2
+            beam.Transparency = NumberSequence.new(0.2)
+        else
+            beam.Width0 = 0.25
+            beam.Width1 = 0.25
+            beam.LightEmission = 0.3
+            beam.Transparency = NumberSequence.new(0.1)
+        end
+        entry = { p0 = p0, p1 = p1, beam = beam }
+        tracerVfx[key] = entry
     end
+    entry.p0.CFrame = CFrame.new(from)
+    entry.p1.CFrame = CFrame.new(to)
+    entry.beam.Color = ColorSequence.new(color("tracerColor"))
+    entry.beam.CurveSize0 = 0
+    entry.beam.CurveSize1 = 0
 end
 
 local function updateTracers()
     if not CFG.bulletTracer then
-        if next(tracerLines) == nil and next(tracerOrbs) == nil and next(tracerParts) == nil then
+        if next(tracerLines) == nil and next(tracerOrbs) == nil and next(tracerVfx) == nil then
             SHOT.tracers = {}
             return
         end
         for b in pairs(tracerLines) do clearTracerEntry(b) end
         for b in pairs(tracerOrbs) do clearTracerEntry(b) end
-        for b in pairs(tracerParts) do clearTracerEntry(b) end
+        for b in pairs(tracerVfx) do clearTracerEntry(b) end
         SHOT.tracers = {}
         return
     end
@@ -3309,16 +3546,22 @@ local function updateTracers()
     local _, _, root = getChar()
     if not cam or not root then return end
     local style = CFG.tracerStyle or "line"
-
     local now = os.clock()
+
     local list = SHOT.tracers
+    if #list == 0 then
+        for k in pairs(tracerVfx) do clearTracerEntry(k) end
+        for k in pairs(tracerLines) do clearTracerEntry(k) end
+        for k in pairs(tracerOrbs) do clearTracerEntry(k) end
+        return
+    end
     for i = #list, 1, -1 do
         local e = list[i]
         if now - e.at > 0.15 then
-            if tracerLines[e] then safe(function() tracerLines[e]:Remove() end) tracerLines[e] = nil end
-            if tracerOrbs[e] then safe(function() tracerOrbs[e]:Remove() end) tracerOrbs[e] = nil end
-            if tracerParts[e] then safe(function() tracerParts[e]:Destroy() end) tracerParts[e] = nil end
+            clearTracerEntry(e)
             table.remove(list, i)
+        elseif is3DStyle[style] then
+            placeVfx(e, e.from, e.to)
         else
             local sp1 = cam:WorldToViewportPoint(e.from)
             local sp2 = cam:WorldToViewportPoint(e.to)
@@ -3355,38 +3598,12 @@ local function updateTracers()
 
     for b in pairs(bullets) do
         if b.Parent then
-            if style == "beam" then
+            if is3DStyle[style] then
+                placeVfx(b, root.Position, b.Position)
                 if tracerLines[b] then tracerLines[b].Visible = false end
                 if tracerOrbs[b] then tracerOrbs[b].Visible = false end
-                local part = tracerParts[b]
-                if not part then
-                    part = new("Part", {
-                        Name = "RR_Tracer",
-                        Size = Vector3.new(0.1, 0.1, 1),
-                        Anchored = true,
-                        CanCollide = false,
-                        CanTouch = false,
-                        CanQuery = false,
-                        CastShadow = false,
-                        Material = Enum.Material.Neon,
-                        Transparency = 0.2,
-                        Parent = workspace,
-                    })
-                    tracerParts[b] = part
-                end
-                local from, to = root.Position, b.Position
-                local d = to - from
-                if d.Magnitude > 0.1 then
-                    part.Size = Vector3.new(0.1, 0.1, d.Magnitude)
-                    part.CFrame = CFrame.lookAt((from + to) / 2, to)
-                    part.Color = color("tracerColor")
-                    part.Transparency = 0.2
-                end
             else
-                if tracerParts[b] then
-                    safe(function() tracerParts[b]:Destroy() end)
-                    tracerParts[b] = nil
-                end
+                destroyVfx(b)
                 local sp1 = cam:WorldToViewportPoint(root.Position)
                 local sp2 = cam:WorldToViewportPoint(b.Position)
                 if sp1.Z > 0 and sp2.Z > 0 then
@@ -3658,7 +3875,7 @@ local function buildTag()
     if #text > 32 then text = text:sub(1, 32) end
     local n = #text
     local size = CFG.tagSize or 1
-    local gap = CFG.tagGap or 1.1
+    local gap = math.max(CFG.tagGap or 1.75, 1.6)
     local radius = CFG.tagRadius or 3.5
     local slot = (2 * math.pi * radius) / n
     local width = math.max(0.2, slot * gap)
@@ -3710,7 +3927,7 @@ applyTag = function()
         return
     end
     CFG.tagText = TAG_TEXT
-    local sig = TAG_TEXT .. "|" .. tostring(CFG.tagSize or 1) .. "|" .. tostring(CFG.tagGap or 1.1) .. "|" .. tostring(CFG.tagRadius or 3.5)
+    local sig = TAG_TEXT .. "|" .. tostring(CFG.tagSize or 1) .. "|" .. tostring(math.max(CFG.tagGap or 1.75, 1.6)) .. "|" .. tostring(CFG.tagRadius or 3.5)
     if not tagFolder or sig ~= tagSig then
         buildTag()
     end
@@ -3837,10 +4054,41 @@ end)
 
 task.spawn(function()
     local last = 0
+    local gateAt = 0
+    local function forceGate()
+        if os.clock() - gateAt < 0.1 then return end
+        gateAt = os.clock()
+        if type(getgc) ~= "function" or type(debug) ~= "table" or type(debug.setupvalue) ~= "function" then
+            return
+        end
+        pcall(function()
+            local gc = getgc()
+            if type(gc) ~= "table" then return end
+            local n = 0
+            pcall(function() n = #gc end)
+            if n > 60000 then n = 60000 end
+            for i = 1, n do
+                local okF, f = pcall(function() return gc[i] end)
+                if okF and type(f) == "function" then
+                    local ok2, src = pcall(debug.info, f, "s")
+                    if ok2 and type(src) == "string" and src:find("Combat") then
+                        for u = 1, 8 do
+                            local name, val = debug.getupvalue(f, u)
+                            if not name then break end
+                            if type(val) == "number" and val > 1e6 then
+                                pcall(debug.setupvalue, f, u, -1)
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+    end
     while true do
         task.wait(0.01)
         if (CFG.autoFire or CFG.rapidFire)
             and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+            if CFG.rapidFire then forceGate() end
             local gap = CFG.fireDelay or 0.09
             if CFG.rapidFire then gap = math.max(0.03, gap * 0.5) end
             local now = os.clock()
@@ -3855,7 +4103,11 @@ end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed or not CFG.doubleTap then return end
+    if SHOT.simUntil and os.clock() < SHOT.simUntil then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local now = os.clock()
+        if now - (SHOT.lastTapAt or 0) < 0.15 then return end
+        SHOT.lastTapAt = now
         local plr = pickTarget(9999)
         local part = targetPart(plr)
         task.spawn(function()
@@ -4078,6 +4330,7 @@ tabButton("character", "CHARACTER")
 tabButton("player", "PLAYER")
 tabButton("misc", "MISC")
 tabButton("binds", "BINDS")
+tabButton("emotes", "EMOTES")
 
 local vis = makePage("visuals")
 local combat = makePage("combat")
@@ -4086,6 +4339,7 @@ local chPage = makePage("character")
 local player = makePage("player")
 local misc = makePage("misc")
 local bindsPage = makePage("binds")
+local emotesPage = makePage("emotes")
 
 section(vis, "PLAYER ESP")
 toggle(vis, "Enable ESP", "esp")
@@ -4103,7 +4357,7 @@ toggle(vis, "Weapon", "espWeapon")
 toggle(vis, "Self chams", "selfChams")
 toggle(vis, "Bullet tracers", "bulletTracer")
 local tracerBtn = button(vis, "Tracer style: " .. tostring(CFG.tracerStyle), function()
-    local styles = { "line", "ribbon", "orb", "beam" }
+    local styles = { "line", "ribbon", "orb", "beam", "laser", "energy", "ribbon3d" }
     local idx = 1
     for i, v in ipairs(styles) do
         if v == CFG.tracerStyle then idx = i end
@@ -4259,9 +4513,6 @@ toggle(chPage, "Superman fly <font color=\"#FF5050\">(MIGHT NOT WORK)</font>", "
 numberBox(chPage, "Fly speed", "flySpeed", 10, 400)
 toggle(chPage, "Flight (ahook)", "flight")
 numberBox(chPage, "Flight speed", "flightSpeed", 10, 400)
-
-section(chPage, "NOCLIP")
-toggle(chPage, "Noclip <font color=\"#FF5050\">(MIGHT NOT WORK)</font>", "noclip")
 
 section(chPage, "RESPAWN")
 toggle(chPage, "Instant respawn", "instantRespawn")
@@ -4480,7 +4731,6 @@ button(misc, "Panic reset", function()
     stopFreecam()
     stopFly()
     applyFlight()
-    applyNoclip()
     restoreCar()
     applyCarFly()
     clearOverlay()
@@ -4536,7 +4786,7 @@ local function buildBindList()
             any = true
             local r = new("Frame", {
                 Size = UDim2.new(1, 0, 0, 28),
-                BackgroundColor3 = Color3.fromRGB(12, 19, 30),
+                BackgroundColor3 = Color3.fromRGB(14, 14, 17),
                 BorderSizePixel = 0,
                 LayoutOrder = ord(),
             }, bindList)
@@ -4546,7 +4796,7 @@ local function buildBindList()
                 RichText = true,
                 Font = Enum.Font.Gotham,
                 TextSize = 12,
-                TextColor3 = Color3.fromRGB(198, 211, 227),
+                TextColor3 = Color3.fromRGB(231, 231, 238),
                 BackgroundTransparency = 1,
                 Position = UDim2.fromOffset(8, 0),
                 Size = UDim2.new(1, -110, 1, 0),
@@ -4556,7 +4806,7 @@ local function buildBindList()
                 Text = key.Name,
                 Font = Enum.Font.Code,
                 TextSize = 11,
-                TextColor3 = Color3.fromRGB(143, 208, 255),
+                TextColor3 = Color3.fromRGB(255, 182, 238),
                 BackgroundTransparency = 1,
                 Position = UDim2.new(1, -100, 0, 0),
                 Size = UDim2.fromOffset(60, 28),
@@ -4584,7 +4834,7 @@ local function buildBindList()
             Text = "No binds set. Tap BIND on any toggle, then press a key. Escape clears it.",
             Font = Enum.Font.Gotham,
             TextSize = 11,
-            TextColor3 = Color3.fromRGB(127, 147, 173),
+            TextColor3 = Color3.fromRGB(140, 136, 152),
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 40),
             TextWrapped = true,
@@ -4594,6 +4844,20 @@ local function buildBindList()
     end
 end
 table.insert(refreshers, buildBindList)
+
+section(emotesPage, "EMOTES")
+toggle(emotesPage, "Take The L (loop)", "emoteTakeL")
+new("TextLabel", {
+    Text = "Plays the Take The L emote on your character on a loop. Animations played on your own Humanoid replicate, so other players see it too.",
+    Font = Enum.Font.Gotham,
+    TextSize = 11,
+    TextColor3 = Color3.fromRGB(140, 136, 152),
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 44),
+    TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    LayoutOrder = ord(),
+}, emotesPage)
 
 local frames = 0
 local lastFpsAt = os.clock()
@@ -4650,13 +4914,13 @@ refreshers[#refreshers + 1] = function()
     safe(applyCarFly)
 end
 refreshers[#refreshers + 1] = function()
+    safe(applyEmote)
+end
+refreshers[#refreshers + 1] = function()
     safe(applyFly)
 end
 refreshers[#refreshers + 1] = function()
     safe(applyFlight)
-end
-refreshers[#refreshers + 1] = function()
-    safe(applyNoclip)
 end
 
 refreshers[#refreshers + 1] = function()
