@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 local TeleportService = game:GetService("TeleportService")
+local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -114,6 +115,11 @@ local CFG = {
     forceHit = false,
     noRecoil = false,
     noSpread = false,
+    fly = false,
+    flySpeed = 60,
+    noclip = false,
+    flight = false,
+    flightSpeed = 60,
     autoEnterCar = false,
     enterCarRange = 200,
     unlockDoors = false,
@@ -481,6 +487,7 @@ local refreshers = {}
 local onRefresh = nil
 local function refreshAll()
     if CFG.silentAim then CFG.aim = false end
+    if CFG.flight then CFG.fly = false end
     for _, fn in ipairs(refreshers) do safe(fn) end
     if onRefresh then safe(onRefresh) end
 end
@@ -2022,6 +2029,245 @@ end
 
 
 
+
+-- ---------------------------------------------------------------------------
+-- superman fly (ported from BLAST universal)
+-- ---------------------------------------------------------------------------
+local stopFly, applyFly
+do
+local flyConn, flyOrigC0, flyActive = nil, nil, false
+
+stopFly = function()
+    flyActive = false
+    if flyConn then
+        safe(function() flyConn:Disconnect() end)
+        flyConn = nil
+    end
+    local char = LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            safe(function() hum.PlatformStand = false end)
+        end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            for _, n in ipairs({ "FlyBV", "FlyBG" }) do
+                local p = hrp:FindFirstChild(n)
+                if p then safe(function() p:Destroy() end) end
+            end
+        end
+    end
+    if flyOrigC0 then
+        for joint, c0 in pairs(flyOrigC0) do
+            if joint.Parent then
+                safe(function() joint.C0 = c0 end)
+            end
+        end
+        flyOrigC0 = nil
+    end
+end
+
+local function startFly()
+    local char = LocalPlayer.Character
+    if not char then return end
+    stopFly()
+    local rS = char:FindFirstChild("RightShoulder") or char:FindFirstChild("Right Shoulder")
+    local lS = char:FindFirstChild("LeftShoulder") or char:FindFirstChild("Left Shoulder")
+    local rH = char:FindFirstChild("RightHip") or char:FindFirstChild("Right Hip")
+    local lH = char:FindFirstChild("LeftHip") or char:FindFirstChild("Left Hip")
+    flyOrigC0 = {}
+    for _, joint in ipairs({ rS, lS, rH, lH }) do
+        if joint then flyOrigC0[joint] = joint.C0 end
+    end
+    local function tw(joint, c0)
+        if joint then
+            safe(function()
+                TweenService:Create(joint, TweenInfo.new(0.4, Enum.EasingStyle.Quad), { C0 = c0 }):Play()
+            end)
+        end
+    end
+    tw(rS, CFrame.new(1, 0.5, 0) * CFrame.Angles(math.rad(-90), 0, 0))
+    tw(lS, CFrame.new(-1, 0.5, 0) * CFrame.Angles(math.rad(-90), 0, 0))
+    tw(rH, CFrame.new(1, -1, 0) * CFrame.Angles(math.rad(10), 0, 0))
+    tw(lH, CFrame.new(-1, -1, 0) * CFrame.Angles(math.rad(10), 0, 0))
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then safe(function() hum.PlatformStand = true end) end
+
+    local cam = workspace.CurrentCamera
+    flyConn = RunService.RenderStepped:Connect(function(dt)
+        if not CFG.fly then return end
+        local char2 = LocalPlayer.Character
+        local hrp = char2 and char2:FindFirstChild("HumanoidRootPart")
+        local hum2 = char2 and char2:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum2 then return end
+        hum2.PlatformStand = true
+
+        local bv = hrp:FindFirstChild("FlyBV")
+        if not bv then
+            bv = new("BodyVelocity", {
+                Name = "FlyBV",
+                MaxForce = Vector3.new(math.huge, math.huge, math.huge),
+                Velocity = Vector3.zero,
+                Parent = hrp,
+            })
+        end
+        local bg = hrp:FindFirstChild("FlyBG")
+        if not bg then
+            bg = new("BodyGyro", {
+                Name = "FlyBG",
+                MaxTorque = Vector3.new(math.huge, math.huge, math.huge),
+                P = 12000,
+                D = 800,
+                Parent = hrp,
+            })
+        end
+
+        local dir = Vector3.zero
+        if cam then
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.yAxis end
+
+        local speed = CFG.flySpeed or 60
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then speed *= 2 end
+
+        if dir.Magnitude > 0 then
+            dir = dir.Unit
+            local targetCF = CFrame.lookAt(hrp.Position, hrp.Position + dir, Vector3.yAxis)
+            local tiltCF = targetCF * CFrame.Angles(math.rad(-30), 0, 0)
+            bg.CFrame = bg.CFrame:Lerp(tiltCF, math.clamp(dt * 6, 0, 1))
+        elseif cam then
+            local targetCF = CFrame.lookAt(hrp.Position, hrp.Position + cam.CFrame.LookVector, Vector3.yAxis)
+            bg.CFrame = bg.CFrame:Lerp(targetCF, math.clamp(dt * 6, 0, 1))
+        end
+        bv.Velocity = bv.Velocity:Lerp(dir * speed, math.clamp(dt * 10, 0, 1))
+    end)
+    flyActive = true
+end
+
+applyFly = function()
+    if CFG.fly and not flyActive then
+        startFly()
+    elseif not CFG.fly and flyActive then
+        stopFly()
+    end
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+    if flyActive then stopFly() end
+    task.wait(0.6)
+    if CFG.fly then startFly() end
+end)
+end
+
+-- ---------------------------------------------------------------------------
+-- flight (ported from ahook)
+-- ---------------------------------------------------------------------------
+local applyFlight
+do
+local flightConn = nil
+
+local function stopFlight()
+    if flightConn then
+        safe(function() flightConn:Disconnect() end)
+        flightConn = nil
+    end
+    local _, _, root = getChar()
+    if root then
+        safe(function() root.Anchored = false end)
+    end
+end
+
+applyFlight = function()
+    if CFG.flight then
+        if CFG.fly then
+            CFG.fly = false
+            safe(stopFly)
+        end
+        if flightConn then return end
+        flightConn = RunService.RenderStepped:Connect(function()
+            if not CFG.flight then return end
+            local _, _, root = getChar()
+            if not root then return end
+            local cf = root.CFrame
+            local _, yaw, roll = cf:ToOrientation()
+            local flat = CFrame.new(cf.Position) * CFrame.fromOrientation(0, yaw, roll)
+            local dir = Vector3.zero
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += flat.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= flat.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += flat.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= flat.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
+            if UserInputService:IsKeyDown(Enum.KeyCode.C) then dir -= Vector3.yAxis end
+            if dir.Magnitude == 0 then
+                if not root.Anchored then
+                    safe(function() root.Anchored = true end)
+                end
+                return
+            end
+            if root.Anchored then
+                safe(function() root.Anchored = false end)
+            end
+            local speed = CFG.flightSpeed or 60
+            local vel = dir.Unit * Vector3.new(speed, 16, speed)
+            if vel.X ~= vel.X then
+                vel = Vector3.zero
+            end
+            root.Velocity = vel
+        end)
+    elseif flightConn then
+        stopFlight()
+    end
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.6)
+    if CFG.flight then safe(applyFlight) end
+end)
+end
+
+-- ---------------------------------------------------------------------------
+-- noclip (player)
+-- ---------------------------------------------------------------------------
+local applyNoclip
+do
+local noclipConn, noclipOrig = nil, {}
+applyNoclip = function()
+    if CFG.noclip then
+        if not noclipConn then
+            noclipConn = RunService.Stepped:Connect(function()
+                local char = LocalPlayer.Character
+                if not char then return end
+                for _, p in ipairs(char:GetDescendants()) do
+                    if p:IsA("BasePart") then
+                        if noclipOrig[p] == nil then
+                            noclipOrig[p] = p.CanCollide
+                        end
+                        if p.CanCollide then
+                            p.CanCollide = false
+                        end
+                    end
+                end
+            end)
+        end
+    else
+        if noclipConn then
+            safe(function() noclipConn:Disconnect() end)
+            noclipConn = nil
+        end
+        for p, orig in pairs(noclipOrig) do
+            if p.Parent and p:IsA("BasePart") then
+                safe(function() p.CanCollide = orig end)
+            end
+        end
+        noclipOrig = {}
+    end
+end
+end
 
 local fetchAsset, loadBundleModel
 do
@@ -4008,6 +4254,15 @@ button(world, "Reset world", function()
     refreshAll()
 end)
 
+section(chPage, "FLY")
+toggle(chPage, "Superman fly <font color=\"#FF5050\">(MIGHT NOT WORK)</font>", "fly")
+numberBox(chPage, "Fly speed", "flySpeed", 10, 400)
+toggle(chPage, "Flight (ahook)", "flight")
+numberBox(chPage, "Flight speed", "flightSpeed", 10, 400)
+
+section(chPage, "NOCLIP")
+toggle(chPage, "Noclip <font color=\"#FF5050\">(MIGHT NOT WORK)</font>", "noclip")
+
 section(chPage, "RESPAWN")
 toggle(chPage, "Instant respawn", "instantRespawn")
 button(chPage, "Respawn now", respawnNow)
@@ -4223,6 +4478,9 @@ button(misc, "Panic reset", function()
     CFG.fovValue = 70
     CFG.aimFov = 140
     stopFreecam()
+    stopFly()
+    applyFlight()
+    applyNoclip()
     restoreCar()
     applyCarFly()
     clearOverlay()
@@ -4390,6 +4648,15 @@ refreshers[#refreshers + 1] = function()
 end
 refreshers[#refreshers + 1] = function()
     safe(applyCarFly)
+end
+refreshers[#refreshers + 1] = function()
+    safe(applyFly)
+end
+refreshers[#refreshers + 1] = function()
+    safe(applyFlight)
+end
+refreshers[#refreshers + 1] = function()
+    safe(applyNoclip)
 end
 
 refreshers[#refreshers + 1] = function()
