@@ -1339,7 +1339,7 @@ end)
 --          "aim"   -> (nil, direction Vector3, cameraPos Vector3)
 -- ---------------------------------------------------------------------------
 local fireWeapon, applyWeaponHooks, weaponStatus
-local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil, tracers = {}, lastTracerAt = 0, simUntil = 0, lastTapAt = 0 }
+local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil, tracers = {}, lastTracerAt = 0, simUntil = 0, lastTapAt = 0, casts = 0 }
 do
 local combatRemote
 
@@ -1494,6 +1494,7 @@ local function ensureGunFeel()
 end
 
 local function silentCast(orig, spec, pelletDir)
+    SHOT.casts = SHOT.casts + 1
     local dir = pelletDir
     if CFG.noSpread and type(spec) == "table" and typeof(spec.dir) == "Vector3" then
         dir = spec.dir
@@ -1549,12 +1550,13 @@ local function silentCast(orig, spec, pelletDir)
     if CFG.wallbang then
         local blocked = workspace:Raycast(origin, delta, losParams)
         if blocked then
+            local closeOrigin = part.Position - delta.Unit * math.min(dist, 3)
             local inc = RaycastParams.new()
             inc.FilterType = Enum.RaycastFilterType.Include
             inc.FilterDescendantsInstances = { plr.Character }
-            local forced = workspace:Raycast(origin, delta, inc)
+            local forced = workspace:Raycast(closeOrigin, part.Position - closeOrigin, inc)
             if forced then
-                return forced, origin
+                return forced, closeOrigin
             end
             return {
                 Position = part.Position,
@@ -1562,7 +1564,7 @@ local function silentCast(orig, spec, pelletDir)
                 Normal = -delta.Unit,
                 Material = Enum.Material.Plastic,
                 Distance = dist,
-            }, origin
+            }, closeOrigin
         end
     end
 
@@ -1768,7 +1770,8 @@ weaponStatus = function()
         .. " installed=" .. tostring(recoilHooked))
     print("[TornadoCheats.Win] flags silent=" .. tostring(CFG.silentAim)
         .. " spread=" .. tostring(CFG.noSpread)
-        .. " recoil=" .. tostring(CFG.noRecoil))
+        .. " recoil=" .. tostring(CFG.noRecoil)
+        .. " casts=" .. tostring(SHOT.casts))
 end
 end
 
