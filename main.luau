@@ -113,6 +113,7 @@ local CFG = {
     manipulation = true,
     manipDist = 8,
     forceHit = true,
+    wallbang = true,
     targetHud = true,
     targetLines = true,
     noRecoil = false,
@@ -1545,6 +1546,26 @@ local function silentCast(orig, spec, pelletDir)
     local dist = delta.Magnitude
     if dist < 0.5 or dist > range then return nil end
 
+    if CFG.wallbang then
+        local blocked = workspace:Raycast(origin, delta, losParams)
+        if blocked then
+            local inc = RaycastParams.new()
+            inc.FilterType = Enum.RaycastFilterType.Include
+            inc.FilterDescendantsInstances = { plr.Character }
+            local forced = workspace:Raycast(origin, delta, inc)
+            if forced then
+                return forced, origin
+            end
+            return {
+                Position = part.Position,
+                Instance = part,
+                Normal = -delta.Unit,
+                Material = Enum.Material.Plastic,
+                Distance = dist,
+            }, origin
+        end
+    end
+
     if CFG.forceHit then
         SHOT.forceAt = os.clock()
         SHOT.forcePart = part
@@ -1755,7 +1776,7 @@ end
 -- manipulation and force hit indicators
 -- ---------------------------------------------------------------------------
 do
-local manipText, forceText
+local manipText, forceText, wallText
 if DRAW then
     manipText = Drawing.new("Text")
     manipText.Size = 24
@@ -1771,6 +1792,13 @@ if DRAW then
     forceText.OutlineColor = Color3.fromRGB(0, 0, 0)
     forceText.Color = Color3.fromRGB(255, 196, 0)
     forceText.Text = "force hit"
+    wallText = Drawing.new("Text")
+    wallText.Size = 24
+    wallText.Center = true
+    wallText.Outline = true
+    wallText.OutlineColor = Color3.fromRGB(0, 0, 0)
+    wallText.Color = Color3.fromRGB(90, 200, 255)
+    wallText.Text = "wallbang"
 end
 
 RunService.RenderStepped:Connect(function()
@@ -1783,17 +1811,19 @@ RunService.RenderStepped:Connect(function()
     local part = targetPart(plr)
     local manipOn = false
     local forceOn = false
+    local wallOn = false
 
     if part then
         forceOn = CFG.forceHit == true
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        local ignore = {}
+        if LocalPlayer.Character then ignore[#ignore + 1] = LocalPlayer.Character end
+        if part.Parent then ignore[#ignore + 1] = part.Parent end
+        params.FilterDescendantsInstances = ignore
+        local origin = cam.CFrame.Position
+
         if CFG.manipulation then
-            local params = RaycastParams.new()
-            params.FilterType = Enum.RaycastFilterType.Exclude
-            local ignore = {}
-            if LocalPlayer.Character then ignore[#ignore + 1] = LocalPlayer.Character end
-            if part.Parent then ignore[#ignore + 1] = part.Parent end
-            params.FilterDescendantsInstances = ignore
-            local origin = cam.CFrame.Position
             local dist = CFG.manipDist or 8
             local offsets = {
                 Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0),
@@ -1808,6 +1838,10 @@ RunService.RenderStepped:Connect(function()
                 end
             end
         end
+
+        if CFG.wallbang then
+            wallOn = workspace:Raycast(origin, part.Position - origin, params) ~= nil
+        end
     end
 
     if manipText then
@@ -1817,6 +1851,10 @@ RunService.RenderStepped:Connect(function()
     if forceText then
         forceText.Visible = forceOn
         forceText.Position = center + Vector2.new(0, 66)
+    end
+    if wallText then
+        wallText.Visible = wallOn
+        wallText.Position = center + Vector2.new(0, 96)
     end
 end)
 end
@@ -4531,6 +4569,7 @@ toggle(combat, "Silent aim (GunFeel)", "silentAim")
 toggle(combat, "Manipulation", "manipulation")
 numberBox(combat, "Manip distance", "manipDist", 3, 8, 1)
 toggle(combat, "Force hit", "forceHit")
+toggle(combat, "Wallbang", "wallbang")
 toggle(combat, "No recoil", "noRecoil")
 toggle(combat, "No spread", "noSpread")
 button(combat, "Hook status", weaponStatus)
