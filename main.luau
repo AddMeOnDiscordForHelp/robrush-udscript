@@ -128,6 +128,8 @@ local CFG = {
     freecamSpeed = 60,
     modelId = "138151705692565",
     carNoclip = false,
+    carFly = false,
+    carFlySpeed = 40,
     worldMod = false,
     clockTime = 14,
     brightness = 2,
@@ -1259,7 +1261,7 @@ end)
 --          "aim"   -> (nil, direction Vector3, cameraPos Vector3)
 -- ---------------------------------------------------------------------------
 local fireWeapon, applyWeaponHooks, weaponStatus
-local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil }
+local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil, tracers = {} }
 do
 local combatRemote
 
@@ -1339,12 +1341,13 @@ fireWeapon = function(part)
         safe(function() tool:Activate() end)
         return true
     end
-    if virtualClick() then
-        return true
-    end
+    local clicked = virtualClick()
     local pos = aimPoint(part)
-    if not pos then return false end
-    return fireAt(pos)
+    local shot = false
+    if pos then
+        shot = fireAt(pos)
+    end
+    return clicked or shot
 end
 
 -- ---------------------------------------------------------------------------
@@ -1507,6 +1510,25 @@ end
 local inCast = false
 local patchedCast, patchedCastAlt
 
+local function emitTracer(spec, hit)
+    if not CFG.bulletTracer or not hit or not hit.Position then return end
+    local from = nil
+    if typeof(spec) == "table" and typeof(spec.origin) == "Vector3" then
+        from = spec.origin
+        if typeof(spec.start) == "number" then
+            local dir = typeof(spec.dir) == "Vector3" and spec.dir or nil
+            if dir then from = from + dir * spec.start end
+        end
+    end
+    if not from then
+        local cam = workspace.CurrentCamera
+        from = cam and cam.CFrame.Position or hit.Position
+    end
+    local list = SHOT.tracers
+    list[#list + 1] = { from = from, to = hit.Position, at = os.clock() }
+    if #list > 40 then table.remove(list, 1) end
+end
+
 local function makePatched(orig)
     return function(...)
         if inCast then return orig(...) end
@@ -1515,8 +1537,13 @@ local function makePatched(orig)
         inCast = true
         local ok, a, b = pcall(silentCast, orig, spec, dir)
         inCast = false
-        if ok and a ~= nil then return a, b end
-        return orig(table.unpack(args, 1, args.n))
+        if ok and a ~= nil then
+            emitTracer(spec, a)
+            return a, b
+        end
+        local r1, r2 = orig(table.unpack(args, 1, args.n))
+        emitTracer(spec, r1)
+        return r1, r2
     end
 end
 
@@ -2363,6 +2390,88 @@ end)
 end
 
 -- ---------------------------------------------------------------------------
+-- car fly (slow, smooth)
+-- ---------------------------------------------------------------------------
+local applyCarFly
+do
+local bv, bg, conn, part
+
+local function stopCarFly()
+    if conn then
+        safe(function() conn:Disconnect() end)
+        conn = nil
+    end
+    if bv then
+        safe(function() bv:Destroy() end)
+        bv = nil
+    end
+    if bg then
+        safe(function() bg:Destroy() end)
+        bg = nil
+    end
+    part = nil
+end
+
+applyCarFly = function()
+    if not CFG.carFly then
+        if bv or bg or conn then stopCarFly() end
+        return
+    end
+    local car = currentCar()
+    if not car then
+        if bv or bg or conn then stopCarFly() end
+        return
+    end
+    local newPart = car.PrimaryPart or car:FindFirstChildWhichIsA("BasePart")
+    if not newPart then return end
+    if part ~= newPart then
+        stopCarFly()
+        part = newPart
+        bv = new("BodyVelocity", {
+            MaxForce = Vector3.new(1e6, 1e6, 1e6),
+            P = 3000,
+            Parent = part,
+        })
+        bg = new("BodyGyro", {
+            MaxTorque = Vector3.new(1e6, 1e6, 1e6),
+            P = 3000,
+            D = 400,
+            Parent = part,
+        })
+        conn = RunService.RenderStepped:Connect(function(dt)
+            if not CFG.carFly or not bv or not bv.Parent or not bg or not bg.Parent or not part then
+                return
+            end
+            local cam = workspace.CurrentCamera
+            local dir = Vector3.zero
+            if cam then
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
+            if UserInputService:IsKeyDown(Enum.KeyCode.C) then dir -= Vector3.yAxis end
+            local speed = CFG.carFlySpeed or 40
+            local target = Vector3.zero
+            if dir.Magnitude > 0 then target = dir.Unit * speed end
+            bv.Velocity = bv.Velocity:Lerp(target, math.clamp(dt * 2.2, 0, 1))
+            local look = cam and cam.CFrame.LookVector or part.CFrame.LookVector
+            bg.CFrame = bg.CFrame:Lerp(
+                CFrame.lookAt(part.Position, part.Position + look),
+                math.clamp(dt * 2, 0, 1)
+            )
+        end)
+    end
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.6)
+    if CFG.carFly then safe(applyCarFly) end
+end)
+end
+
+-- ---------------------------------------------------------------------------
 -- auto enter nearest car
 -- ---------------------------------------------------------------------------
 local enterNearestCar
@@ -2941,17 +3050,63 @@ end
 local function updateTracers()
     if not CFG.bulletTracer then
         if next(tracerLines) == nil and next(tracerOrbs) == nil and next(tracerParts) == nil then
+            SHOT.tracers = {}
             return
         end
         for b in pairs(tracerLines) do clearTracerEntry(b) end
         for b in pairs(tracerOrbs) do clearTracerEntry(b) end
         for b in pairs(tracerParts) do clearTracerEntry(b) end
+        SHOT.tracers = {}
         return
     end
     local cam = workspace.CurrentCamera
     local _, _, root = getChar()
     if not cam or not root then return end
     local style = CFG.tracerStyle or "line"
+
+    local now = os.clock()
+    local list = SHOT.tracers
+    for i = #list, 1, -1 do
+        local e = list[i]
+        if now - e.at > 0.15 then
+            if tracerLines[e] then safe(function() tracerLines[e]:Remove() end) tracerLines[e] = nil end
+            if tracerOrbs[e] then safe(function() tracerOrbs[e]:Remove() end) tracerOrbs[e] = nil end
+            if tracerParts[e] then safe(function() tracerParts[e]:Destroy() end) tracerParts[e] = nil end
+            table.remove(list, i)
+        else
+            local sp1 = cam:WorldToViewportPoint(e.from)
+            local sp2 = cam:WorldToViewportPoint(e.to)
+            if sp1.Z > 0 and sp2.Z > 0 then
+                if style == "orb" then
+                    local orb = tracerOrbs[e]
+                    if not orb then
+                        orb = Drawing.new("Circle")
+                        orb.Filled = true
+                        orb.Thickness = 1
+                        orb.Transparency = 0.9
+                        tracerOrbs[e] = orb
+                    end
+                    orb.Visible = true
+                    orb.Position = Vector2.new(sp2.X, sp2.Y)
+                    orb.Radius = 6
+                    orb.Color = color("tracerColor")
+                else
+                    local line = tracerLines[e]
+                    if not line then
+                        line = Drawing.new("Line")
+                        line.Transparency = 0.9
+                        tracerLines[e] = line
+                    end
+                    line.Visible = true
+                    line.Thickness = (style == "ribbon") and 4 or 1
+                    line.From = Vector2.new(sp1.X, sp1.Y)
+                    line.To = Vector2.new(sp2.X, sp2.Y)
+                    line.Color = color("tracerColor")
+                end
+            end
+        end
+    end
+
     for b in pairs(bullets) do
         if b.Parent then
             if style == "beam" then
@@ -3883,6 +4038,8 @@ toggle(player, "Auto TP + get in nearest car", "autoEnterCar")
 numberBox(player, "Enter car range", "enterCarRange", 20, 2000)
 button(player, "TP + get in nearest car now", enterNearestCar)
 toggle(player, "Car Noclip", "carNoclip")
+toggle(player, "Car Fly (slow smooth)", "carFly")
+numberBox(player, "Car fly speed", "carFlySpeed", 10, 200)
 
 section(misc, "INTERFACE")
 numberBox(misc, "UI scale", "uiScale", 0.6, 1.6, 2)
@@ -4067,6 +4224,7 @@ button(misc, "Panic reset", function()
     CFG.aimFov = 140
     stopFreecam()
     restoreCar()
+    applyCarFly()
     clearOverlay()
     clearGun()
     resetWorld()
@@ -4229,6 +4387,9 @@ refreshers[#refreshers + 1] = function()
 end
 refreshers[#refreshers + 1] = function()
     safe(applyWeaponHooks)
+end
+refreshers[#refreshers + 1] = function()
+    safe(applyCarFly)
 end
 
 refreshers[#refreshers + 1] = function()
