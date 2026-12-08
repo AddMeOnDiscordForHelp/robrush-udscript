@@ -53,6 +53,7 @@ local CFG = {
     autoFire = false,
     rapidFire = false,
     doubleTap = false,
+    autoShootManip = false,
     fireDelay = 0.09,
     hitNotify = false,
     hitSound = false,
@@ -1550,7 +1551,7 @@ local function silentCast(orig, spec, pelletDir)
     if CFG.wallbang then
         local blocked = workspace:Raycast(origin, delta, losParams)
         if blocked then
-            local closeOrigin = part.Position - delta.Unit * math.min(dist, 3)
+            local closeOrigin = part.Position - delta.Unit * 0.8
             local inc = RaycastParams.new()
             inc.FilterType = Enum.RaycastFilterType.Include
             inc.FilterDescendantsInstances = { plr.Character }
@@ -1563,7 +1564,7 @@ local function silentCast(orig, spec, pelletDir)
                 Instance = part,
                 Normal = -delta.Unit,
                 Material = Enum.Material.Plastic,
-                Distance = dist,
+                Distance = (part.Position - closeOrigin).Magnitude,
             }, closeOrigin
         end
     end
@@ -1865,76 +1866,190 @@ end
 -- ---------------------------------------------------------------------------
 -- target hud and target line
 -- ---------------------------------------------------------------------------
+
 do
-local hudName, hudDist, hudHp, hudLine
+local hud = new("Frame", {
+    Name = "TornadoTargetHud",
+    Size = UDim2.fromOffset(280, 72),
+    Position = UDim2.new(0.5, -140, 1, -110),
+    BackgroundColor3 = Color3.fromRGB(22, 21, 27),
+    BorderSizePixel = 0,
+    Visible = false,
+    ZIndex = 20,
+}, gui)
+new("UICorner", { CornerRadius = UDim.new(0, 10) }, hud)
+new("UIStroke", { Color = Color3.fromRGB(255, 79, 216), Thickness = 1, Transparency = 0.4 }, hud)
+
+local icon = new("ImageLabel", {
+    Size = UDim2.fromOffset(48, 48),
+    Position = UDim2.fromOffset(10, 12),
+    BackgroundColor3 = Color3.fromRGB(14, 14, 17),
+    BorderSizePixel = 0,
+    Image = "",
+    ZIndex = 21,
+}, hud)
+new("UICorner", { CornerRadius = UDim.new(0, 6) }, icon)
+new("UIStroke", { Color = Color3.fromRGB(42, 40, 52), Thickness = 1 }, icon)
+
+local nameLbl = new("TextLabel", {
+    Text = "",
+    Font = Enum.Font.GothamBold,
+    TextSize = 14,
+    TextColor3 = Color3.new(1, 1, 1),
+    TextTransparency = 0.1,
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Position = UDim2.fromOffset(68, 5),
+    Size = UDim2.new(1, -150, 0, 18),
+    ZIndex = 21,
+}, hud)
+local roleLbl = new("TextLabel", {
+    Text = "",
+    Font = Enum.Font.Gotham,
+    TextSize = 11,
+    TextColor3 = Color3.new(1, 1, 1),
+    TextTransparency = 0.45,
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Position = UDim2.fromOffset(68, 22),
+    Size = UDim2.new(1, -150, 0, 14),
+    ZIndex = 21,
+}, hud)
+local distLbl = new("TextLabel", {
+    Text = "",
+    Font = Enum.Font.GothamBold,
+    TextSize = 13,
+    TextColor3 = Color3.fromRGB(255, 182, 238),
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Right,
+    Position = UDim2.new(1, -76, 0, 5),
+    Size = UDim2.fromOffset(66, 18),
+    ZIndex = 21,
+}, hud)
+local armorLbl = new("TextLabel", {
+    Text = "",
+    Font = Enum.Font.Gotham,
+    TextSize = 11,
+    TextColor3 = Color3.new(1, 1, 1),
+    TextTransparency = 0.5,
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Right,
+    Position = UDim2.new(1, -86, 0, 22),
+    Size = UDim2.fromOffset(76, 14),
+    ZIndex = 21,
+}, hud)
+local hpBg = new("Frame", {
+    Position = UDim2.fromOffset(68, 44),
+    Size = UDim2.new(1, -78, 0, 8),
+    BackgroundColor3 = Color3.fromRGB(14, 14, 17),
+    BorderSizePixel = 0,
+    ZIndex = 21,
+}, hud)
+new("UICorner", { CornerRadius = UDim.new(0, 4) }, hpBg)
+local hpFill = new("Frame", {
+    Size = UDim2.fromScale(0, 1),
+    BackgroundColor3 = Color3.fromRGB(110, 231, 168),
+    BorderSizePixel = 0,
+    ZIndex = 22,
+}, hpBg)
+new("UICorner", { CornerRadius = UDim.new(0, 4) }, hpFill)
+local hpTxt = new("TextLabel", {
+    Text = "",
+    Font = Enum.Font.Code,
+    TextSize = 10,
+    TextColor3 = Color3.new(1, 1, 1),
+    TextTransparency = 0.55,
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Position = UDim2.fromOffset(68, 54),
+    Size = UDim2.new(1, -78, 0, 14),
+    ZIndex = 21,
+}, hud)
+
+local hudLine
 if DRAW then
-    hudName = Drawing.new("Text")
-    hudName.Size = 16
-    hudName.Center = true
-    hudName.Outline = true
-    hudName.Color = Color3.fromRGB(255, 255, 255)
-    hudDist = Drawing.new("Text")
-    hudDist.Size = 13
-    hudDist.Center = true
-    hudDist.Outline = true
-    hudDist.Color = Color3.fromRGB(200, 200, 210)
-    hudHp = Drawing.new("Text")
-    hudHp.Size = 13
-    hudHp.Center = true
-    hudHp.Outline = true
-    hudHp.Color = Color3.fromRGB(110, 231, 168)
     hudLine = Drawing.new("Line")
     hudLine.Thickness = 1
     hudLine.Transparency = 0.75
     hudLine.Color = Color3.fromRGB(255, 79, 216)
 end
 
+local avatarCache = {}
+local avatarFor = nil
+
+local function updateAvatar(plr)
+    if avatarFor == plr then return end
+    avatarFor = plr
+    local cached = avatarCache[plr.UserId]
+    if cached then
+        icon.Image = cached
+        return
+    end
+    task.spawn(function()
+        local ok, img = pcall(function()
+            return Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+        end)
+        if ok and type(img) == "string" then
+            avatarCache[plr.UserId] = img
+            if avatarFor == plr then
+                icon.Image = img
+            end
+        end
+    end)
+end
+
 RunService.RenderStepped:Connect(function()
-    if not DRAW then return end
     local cam = workspace.CurrentCamera
     if not cam then return end
-
-    local function hideAll()
-        if hudName then hudName.Visible = false end
-        if hudDist then hudDist.Visible = false end
-        if hudHp then hudHp.Visible = false end
-        if hudLine then hudLine.Visible = false end
-    end
-
     local plr = pickTarget(CFG.aimFov)
     local part = targetPart(plr)
-    if not plr or not part then
-        hideAll()
+    local show = CFG.targetHud == true and plr ~= nil and part ~= nil
+    hud.Visible = show
+    if not show then
+        if hudLine then hudLine.Visible = false end
         return
     end
-    local sp, on = cam:WorldToViewportPoint(part.Position)
-    if not on then
-        hideAll()
-        return
-    end
+
     local _, _, root = getChar()
     local d = root and (part.Position - root.Position).Magnitude or 0
     local thum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+    local hp = thum and thum.Health or 0
+    local maxhp = thum and thum.MaxHealth or 100
+    local frac = math.clamp(hp / math.max(maxhp, 1), 0, 1)
 
-    if hudName then
-        hudName.Visible = CFG.targetHud == true
-        hudName.Text = plr.Name
-        hudName.Position = Vector2.new(sp.X, sp.Y - 52)
+    nameLbl.Text = plr.Name
+    roleLbl.Text = tostring(getRole(plr) or "player")
+    distLbl.Text = string.format("%dm", math.floor(d))
+
+    local armor = 0
+    local okA, a = pcall(function() return plr:GetAttribute("Armor") end)
+    if okA and type(a) == "number" then armor = a end
+    for _, v in ipairs(plr:GetChildren()) do
+        if (v:IsA("NumberValue") or v:IsA("IntValue")) and v.Name:lower():find("armor") then
+            armor = v.Value
+        end
     end
-    if hudDist then
-        hudDist.Visible = CFG.targetHud == true
-        hudDist.Text = string.format("%d studs", math.floor(d))
-        hudDist.Position = Vector2.new(sp.X, sp.Y - 34)
+    armorLbl.Text = string.format("Armor %d", math.floor(armor))
+
+    hpFill.Size = UDim2.new(frac, 0, 1, 0)
+    if frac > 0.6 then
+        hpFill.BackgroundColor3 = Color3.fromRGB(110, 231, 168)
+    elseif frac > 0.3 then
+        hpFill.BackgroundColor3 = Color3.fromRGB(255, 210, 90)
+    else
+        hpFill.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
     end
-    if hudHp then
-        hudHp.Visible = CFG.targetHud == true
-        hudHp.Text = string.format("HP %d", thum and math.floor(thum.Health) or 0)
-        hudHp.Position = Vector2.new(sp.X, sp.Y - 18)
-    end
+    hpTxt.Text = string.format("HP %d / %d", math.floor(hp), math.floor(maxhp))
+
+    updateAvatar(plr)
+
     if hudLine then
-        hudLine.Visible = CFG.targetLines == true
-        hudLine.From = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
-        hudLine.To = Vector2.new(sp.X, sp.Y)
+        local sp, on = cam:WorldToViewportPoint(part.Position)
+        hudLine.Visible = CFG.targetLines == true and on
+        if on then
+            hudLine.From = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+            hudLine.To = Vector2.new(sp.X, sp.Y)
+        end
     end
 end)
 end
@@ -4252,6 +4367,48 @@ task.spawn(function()
     end
 end)
 
+task.spawn(function()
+    local lastManip = 0
+    while true do
+        task.wait(0.08)
+        if CFG.autoShootManip then
+            local plr = pickTarget(CFG.aimFov)
+            local part = targetPart(plr)
+            if part then
+                local cam = workspace.CurrentCamera
+                local params = RaycastParams.new()
+                params.FilterType = Enum.RaycastFilterType.Exclude
+                local ignore = {}
+                if LocalPlayer.Character then ignore[#ignore + 1] = LocalPlayer.Character end
+                if part.Parent then ignore[#ignore + 1] = part.Parent end
+                params.FilterDescendantsInstances = ignore
+                local origin = cam.CFrame.Position
+                local dist = CFG.manipDist or 8
+                local manipReady = false
+                local offsets = {
+                    Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0),
+                    Vector3.new(0, 1, 0), Vector3.new(0, -1, 0),
+                    Vector3.new(1, 1, 0), Vector3.new(-1, 1, 0),
+                }
+                for _, off in ipairs(offsets) do
+                    local o = origin + off.Unit * dist
+                    if not workspace:Raycast(o, part.Position - o, params) then
+                        manipReady = true
+                        break
+                    end
+                end
+                if manipReady then
+                    local now = os.clock()
+                    if now - lastManip >= (CFG.fireDelay or 0.09) then
+                        lastManip = now
+                        safe(function() fireWeapon(part) end)
+                    end
+                end
+            end
+        end
+    end
+end)
+
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed or not CFG.doubleTap then return end
     if SHOT.simUntil and os.clock() < SHOT.simUntil then return end
@@ -4585,6 +4742,7 @@ section(combat, "AUTO FIRE")
 toggle(combat, "Always automatic (semi)", "autoFire")
 toggle(combat, "Rapid fire", "rapidFire")
 toggle(combat, "Double tap", "doubleTap")
+toggle(combat, "Auto shoot if manipulated", "autoShootManip")
 numberBox(combat, "Fire delay", "fireDelay", 0.03, 0.5, 2)
 
 section(combat, "TRIGGERBOT")
