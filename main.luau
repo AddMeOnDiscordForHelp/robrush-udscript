@@ -109,10 +109,10 @@ local CFG = {
     aimTeam = false,
     fovCircle = false,
     fovValue = 70,
-    silentAim = false,
-    manipulation = false,
+    silentAim = true,
+    manipulation = true,
     manipDist = 8,
-    forceHit = false,
+    forceHit = true,
     noRecoil = false,
     noSpread = false,
     fly = false,
@@ -1756,14 +1756,14 @@ do
 local manipText, forceText
 if DRAW then
     manipText = Drawing.new("Text")
-    manipText.Size = 13
+    manipText.Size = 24
     manipText.Center = true
     manipText.Outline = true
     manipText.OutlineColor = Color3.fromRGB(0, 0, 0)
     manipText.Color = Color3.fromRGB(255, 64, 64)
     manipText.Text = "manipulated"
     forceText = Drawing.new("Text")
-    forceText.Size = 13
+    forceText.Size = 24
     forceText.Center = true
     forceText.Outline = true
     forceText.OutlineColor = Color3.fromRGB(0, 0, 0)
@@ -1775,15 +1775,46 @@ RunService.RenderStepped:Connect(function()
     if not DRAW then return end
     local cam = workspace.CurrentCamera
     if not cam then return end
-    local now = os.clock()
     local center = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+
+    local plr = pickTarget(9999)
+    local part = targetPart(plr)
+    local manipOn = false
+    local forceOn = false
+
+    if part then
+        forceOn = CFG.forceHit == true
+        if CFG.manipulation then
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            local ignore = {}
+            if LocalPlayer.Character then ignore[#ignore + 1] = LocalPlayer.Character end
+            if part.Parent then ignore[#ignore + 1] = part.Parent end
+            params.FilterDescendantsInstances = ignore
+            local origin = cam.CFrame.Position
+            local dist = CFG.manipDist or 8
+            local offsets = {
+                Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0),
+                Vector3.new(0, 1, 0), Vector3.new(0, -1, 0),
+                Vector3.new(1, 1, 0), Vector3.new(-1, 1, 0),
+            }
+            for _, off in ipairs(offsets) do
+                local o = origin + off.Unit * dist
+                if not workspace:Raycast(o, part.Position - o, params) then
+                    manipOn = true
+                    break
+                end
+            end
+        end
+    end
+
     if manipText then
-        manipText.Visible = SHOT.manipAt > 0 and now - SHOT.manipAt < 0.7
-        manipText.Position = center + Vector2.new(0, 30)
+        manipText.Visible = manipOn
+        manipText.Position = center + Vector2.new(0, 36)
     end
     if forceText then
-        forceText.Visible = SHOT.forceAt > 0 and now - SHOT.forceAt < 0.7
-        forceText.Position = center + Vector2.new(0, 43)
+        forceText.Visible = forceOn
+        forceText.Position = center + Vector2.new(0, 66)
     end
 end)
 end
