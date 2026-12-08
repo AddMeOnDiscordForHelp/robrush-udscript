@@ -113,6 +113,8 @@ local CFG = {
     manipulation = true,
     manipDist = 8,
     forceHit = true,
+    targetHud = true,
+    targetLines = true,
     noRecoil = false,
     noSpread = false,
     fly = false,
@@ -1777,7 +1779,7 @@ RunService.RenderStepped:Connect(function()
     if not cam then return end
     local center = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
 
-    local plr = pickTarget(9999)
+    local plr = pickTarget(CFG.aimFov)
     local part = targetPart(plr)
     local manipOn = false
     local forceOn = false
@@ -1815,6 +1817,83 @@ RunService.RenderStepped:Connect(function()
     if forceText then
         forceText.Visible = forceOn
         forceText.Position = center + Vector2.new(0, 66)
+    end
+end)
+end
+
+-- ---------------------------------------------------------------------------
+-- target hud and target line
+-- ---------------------------------------------------------------------------
+do
+local hudName, hudDist, hudHp, hudLine
+if DRAW then
+    hudName = Drawing.new("Text")
+    hudName.Size = 16
+    hudName.Center = true
+    hudName.Outline = true
+    hudName.Color = Color3.fromRGB(255, 255, 255)
+    hudDist = Drawing.new("Text")
+    hudDist.Size = 13
+    hudDist.Center = true
+    hudDist.Outline = true
+    hudDist.Color = Color3.fromRGB(200, 200, 210)
+    hudHp = Drawing.new("Text")
+    hudHp.Size = 13
+    hudHp.Center = true
+    hudHp.Outline = true
+    hudHp.Color = Color3.fromRGB(110, 231, 168)
+    hudLine = Drawing.new("Line")
+    hudLine.Thickness = 1
+    hudLine.Transparency = 0.75
+    hudLine.Color = Color3.fromRGB(255, 79, 216)
+end
+
+RunService.RenderStepped:Connect(function()
+    if not DRAW then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+
+    local function hideAll()
+        if hudName then hudName.Visible = false end
+        if hudDist then hudDist.Visible = false end
+        if hudHp then hudHp.Visible = false end
+        if hudLine then hudLine.Visible = false end
+    end
+
+    local plr = pickTarget(CFG.aimFov)
+    local part = targetPart(plr)
+    if not plr or not part then
+        hideAll()
+        return
+    end
+    local sp, on = cam:WorldToViewportPoint(part.Position)
+    if not on then
+        hideAll()
+        return
+    end
+    local _, _, root = getChar()
+    local d = root and (part.Position - root.Position).Magnitude or 0
+    local thum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+
+    if hudName then
+        hudName.Visible = CFG.targetHud == true
+        hudName.Text = plr.Name
+        hudName.Position = Vector2.new(sp.X, sp.Y - 52)
+    end
+    if hudDist then
+        hudDist.Visible = CFG.targetHud == true
+        hudDist.Text = string.format("%d studs", math.floor(d))
+        hudDist.Position = Vector2.new(sp.X, sp.Y - 34)
+    end
+    if hudHp then
+        hudHp.Visible = CFG.targetHud == true
+        hudHp.Text = string.format("HP %d", thum and math.floor(thum.Health) or 0)
+        hudHp.Position = Vector2.new(sp.X, sp.Y - 18)
+    end
+    if hudLine then
+        hudLine.Visible = CFG.targetLines == true
+        hudLine.From = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+        hudLine.To = Vector2.new(sp.X, sp.Y)
     end
 end)
 end
@@ -4455,6 +4534,10 @@ toggle(combat, "Force hit", "forceHit")
 toggle(combat, "No recoil", "noRecoil")
 toggle(combat, "No spread", "noSpread")
 button(combat, "Hook status", weaponStatus)
+
+section(combat, "TARGET")
+toggle(combat, "Target HUD", "targetHud")
+toggle(combat, "Target line", "targetLines")
 
 section(combat, "AUTO FIRE")
 toggle(combat, "Always automatic (semi)", "autoFire")
