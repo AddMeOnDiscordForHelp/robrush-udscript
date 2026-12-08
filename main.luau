@@ -112,6 +112,8 @@ local CFG = {
     noSpread = false,
     fly = false,
     flySpeed = 60,
+    flight = false,
+    flightSpeed = 60,
     noclip = false,
     spinbot = false,
     spinSpeed = 720,
@@ -475,6 +477,7 @@ local refreshers = {}
 local onRefresh = nil
 local function refreshAll()
     if CFG.silentAim then CFG.aim = false end
+    if CFG.flight then CFG.fly = false end
     for _, fn in ipairs(refreshers) do safe(fn) end
     if onRefresh then safe(onRefresh) end
 end
@@ -1994,6 +1997,74 @@ end)
 end
 
 -- ---------------------------------------------------------------------------
+-- flight (ported from ahook)
+-- ---------------------------------------------------------------------------
+local applyFlight
+do
+local flightConn = nil
+
+local function stopFlight()
+    if flightConn then
+        safe(function() flightConn:Disconnect() end)
+        flightConn = nil
+    end
+    local _, _, root = getChar()
+    if root then
+        safe(function() root.Anchored = false end)
+    end
+end
+
+applyFlight = function()
+    if CFG.flight then
+        if CFG.fly then
+            CFG.fly = false
+            safe(stopFly)
+        end
+        if flightConn then return end
+        flightConn = RunService.RenderStepped:Connect(function()
+            if not CFG.flight then return end
+            local _, _, root = getChar()
+            if not root then return end
+            local cf = root.CFrame
+            local _, yaw, roll = cf:ToOrientation()
+            local flat = CFrame.new(cf.Position) * CFrame.fromOrientation(0, yaw, roll)
+            local dir = Vector3.zero
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += flat.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= flat.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += flat.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= flat.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
+            if UserInputService:IsKeyDown(Enum.KeyCode.C) then dir -= Vector3.yAxis end
+            if dir.Magnitude == 0 then
+                if not root.Anchored then
+                    safe(function() root.Anchored = true end)
+                end
+                return
+            end
+            if root.Anchored then
+                safe(function() root.Anchored = false end)
+            end
+            local speed = CFG.flightSpeed or 60
+            local vel = dir.Unit * Vector3.new(speed, 16, speed)
+            if vel.X ~= vel.X then
+                vel = Vector3.zero
+            end
+            root.Velocity = vel
+        end)
+    elseif flightConn then
+        stopFlight()
+    end
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.6)
+    if CFG.flight then
+        safe(applyFlight)
+    end
+end)
+end
+
+-- ---------------------------------------------------------------------------
 -- noclip (ported from BLAST universal)
 -- ---------------------------------------------------------------------------
 local applyNoclip
@@ -3184,7 +3255,7 @@ updateTag = function()
     local y = root.Position.Y + (CFG.tagHeight or 3.5)
     local cx, cz = root.Position.X, root.Position.Z
     for i, part in ipairs(tagParts) do
-        local ang = spin + (i - 1) * (math.pi * 2 / n)
+        local ang = spin - (i - 1) * (math.pi * 2 / n)
         local outward = Vector3.new(math.cos(ang), 0, math.sin(ang))
         local pos = Vector3.new(cx + outward.X * radius, y, cz + outward.Z * radius)
         part.CFrame = CFrame.lookAt(pos, pos + outward)
@@ -3205,56 +3276,68 @@ end
 -- ---------------------------------------------------------------------------
 local applyDvd
 do
-local dvdLabel = new("TextLabel", {
-    Name = "RR_DVD",
-    Size = UDim2.fromOffset(280, 52),
-    Position = UDim2.fromOffset(60, 60),
-    BackgroundTransparency = 1,
-    Text = "TornadoCheats.Win",
-    Font = Enum.Font.GothamBlack,
-    TextScaled = true,
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
-    TextStrokeTransparency = 0.5,
-    Visible = false,
-    ZIndex = 10,
-    Parent = gui,
-})
-local dx = 1
-local dy = 0.72
-local hue = 0
+local dvdList = {}
+
+local function addDvd(text, w, h, x, y, dx, dy, hue)
+    local lbl = new("TextLabel", {
+        Name = "RR_DVD",
+        Size = UDim2.fromOffset(w, h),
+        Position = UDim2.fromOffset(x, y),
+        BackgroundTransparency = 1,
+        Text = text,
+        Font = Enum.Font.GothamBlack,
+        TextScaled = true,
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+        TextStrokeTransparency = 0.55,
+        Visible = false,
+        ZIndex = 10,
+        Parent = gui,
+    })
+    dvdList[#dvdList + 1] = { label = lbl, dx = dx, dy = dy, hue = hue or 0 }
+end
+
+addDvd("TornadoCheats.Win", 460, 82, 70, 70, 1, 0.72, 0)
+addDvd("dsc.gg/tornadocheats", 380, 62, 260, 360, -0.85, 0.9, 0.5)
 
 applyDvd = function()
-    dvdLabel.Visible = CFG.dvdLogo == true
+    local on = CFG.dvdLogo == true
+    for _, e in ipairs(dvdList) do
+        e.label.Visible = on
+    end
 end
 
 RunService.RenderStepped:Connect(function(dt)
-    if not dvdLabel.Visible then return end
+    if not CFG.dvdLogo then return end
     local cam = workspace.CurrentCamera
     local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-    local abs = dvdLabel.AbsoluteSize
-    local w = abs.X > 0 and abs.X or 150
-    local h = abs.Y > 0 and abs.Y or 64
     local speed = CFG.dvdSpeed or 260
-    local x = dvdLabel.Position.X.Offset + dx * speed * dt
-    local y = dvdLabel.Position.Y.Offset + dy * speed * dt
-    if x < 0 then
-        x = 0
-        dx = math.abs(dx)
-    elseif x + w > vp.X then
-        x = vp.X - w
-        dx = -math.abs(dx)
+    for _, e in ipairs(dvdList) do
+        local lbl = e.label
+        if not lbl.Visible then lbl.Visible = true end
+        local abs = lbl.AbsoluteSize
+        local w = abs.X > 0 and abs.X or 460
+        local h = abs.Y > 0 and abs.Y or 82
+        local x = lbl.Position.X.Offset + e.dx * speed * dt
+        local y = lbl.Position.Y.Offset + e.dy * speed * dt
+        if x < 0 then
+            x = 0
+            e.dx = math.abs(e.dx)
+        elseif x + w > vp.X then
+            x = vp.X - w
+            e.dx = -math.abs(e.dx)
+        end
+        if y < 0 then
+            y = 0
+            e.dy = math.abs(e.dy)
+        elseif y + h > vp.Y then
+            y = vp.Y - h
+            e.dy = -math.abs(e.dy)
+        end
+        lbl.Position = UDim2.fromOffset(x, y)
+        e.hue = (e.hue + dt * 0.4) % 1
+        lbl.TextColor3 = Color3.fromHSV(e.hue, 1, 1)
     end
-    if y < 0 then
-        y = 0
-        dy = math.abs(dy)
-    elseif y + h > vp.Y then
-        y = vp.Y - h
-        dy = -math.abs(dy)
-    end
-    dvdLabel.Position = UDim2.fromOffset(x, y)
-    hue = (hue + dt * 0.4) % 1
-    dvdLabel.TextColor3 = Color3.fromHSV(hue, 1, 1)
 end)
 end
 
@@ -3676,6 +3759,8 @@ end)
 section(chPage, "FLY")
 toggle(chPage, "Superman fly", "fly")
 numberBox(chPage, "Fly speed", "flySpeed", 10, 400)
+toggle(chPage, "Flight (ahook)", "flight")
+numberBox(chPage, "Flight speed", "flightSpeed", 10, 400)
 
 section(chPage, "NOCLIP")
 toggle(chPage, "Noclip", "noclip")
@@ -3890,6 +3975,7 @@ button(misc, "Panic reset", function()
     stopFreecam()
     stopVehicleFly()
     stopFly()
+    applyFlight()
     applyNoclip()
     restoreCar()
     clearOverlay()
@@ -4057,6 +4143,9 @@ refreshers[#refreshers + 1] = function()
 end
 refreshers[#refreshers + 1] = function()
     safe(applyFly)
+end
+refreshers[#refreshers + 1] = function()
+    safe(applyFlight)
 end
 refreshers[#refreshers + 1] = function()
     safe(applyNoclip)
