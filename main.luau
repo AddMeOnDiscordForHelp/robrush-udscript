@@ -9,7 +9,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 local TeleportService = game:GetService("TeleportService")
-local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -49,6 +48,11 @@ local CFG = {
     dvdLogo = false,
     dvdSpeed = 260,
     bulletTracer = false,
+    tracerStyle = "line",
+    autoFire = false,
+    rapidFire = false,
+    doubleTap = false,
+    fireDelay = 0.09,
     hitNotify = false,
     hitSound = false,
     hitOverlay = false,
@@ -110,11 +114,9 @@ local CFG = {
     forceHit = false,
     noRecoil = false,
     noSpread = false,
-    fly = false,
-    flySpeed = 60,
-    flight = false,
-    flightSpeed = 60,
-    noclip = false,
+    autoEnterCar = false,
+    enterCarRange = 200,
+    unlockDoors = false,
     spinbot = false,
     spinSpeed = 720,
     modelScale = 1,
@@ -477,7 +479,6 @@ local refreshers = {}
 local onRefresh = nil
 local function refreshAll()
     if CFG.silentAim then CFG.aim = false end
-    if CFG.flight then CFG.fly = false end
     for _, fn in ipairs(refreshers) do safe(fn) end
     if onRefresh then safe(onRefresh) end
 end
@@ -526,6 +527,7 @@ local function toggle(parent, label, key)
     toggleLabels[key] = label
     new("TextLabel", {
         Text = label,
+        RichText = true,
         Font = Enum.Font.Gotham,
         TextSize = 12,
         TextColor3 = Color3.fromRGB(198, 211, 227),
@@ -1256,7 +1258,7 @@ end)
 --   probe: "shoot" -> (origin Vector3, hit Vector3)
 --          "aim"   -> (nil, direction Vector3, cameraPos Vector3)
 -- ---------------------------------------------------------------------------
-local fireWeapon, applyWeaponHooks
+local fireWeapon, applyWeaponHooks, weaponStatus
 local SHOT = { manipAt = 0, manipPart = nil, forceAt = 0, forcePart = nil }
 do
 local combatRemote
@@ -1264,7 +1266,7 @@ local combatRemote
 local function getCombat()
     if combatRemote and combatRemote.Parent then return combatRemote end
     local rs = game:GetService("ReplicatedStorage")
-    local folder = rs:FindFirstChild("RobRunWeapons")
+    local folder = rs:FindFirstChild("RobRushWeapons") or rs:FindFirstChild("RobRunWeapons")
     local rem = folder and folder:FindFirstChild("Combat")
     if rem and rem:IsA("RemoteEvent") then
         combatRemote = rem
@@ -1306,11 +1308,38 @@ local function fireAt(pos)
     return true
 end
 
+local virtualClicking = false
+local function virtualClick()
+    if virtualClicking then return false end
+    virtualClicking = true
+    if type(mouse1click) == "function" then
+        if pcall(mouse1click) then
+            virtualClicking = false
+            return true
+        end
+    end
+    if type(mouse1press) == "function" and type(mouse1release) == "function" then
+        local ok = pcall(function() mouse1press(); mouse1release() end)
+        if ok then
+            virtualClicking = false
+            return true
+        end
+    end
+    local ok2 = pcall(function()
+        game:GetService("VirtualUser"):ClickButton1(Vector2.new(0, 0))
+    end)
+    virtualClicking = false
+    return ok2
+end
+
 fireWeapon = function(part)
     local char = LocalPlayer.Character
     local tool = char and char:FindFirstChildWhichIsA("Tool")
     if tool then
         safe(function() tool:Activate() end)
+        return true
+    end
+    if virtualClick() then
         return true
     end
     local pos = aimPoint(part)
@@ -1326,37 +1355,83 @@ local gunCastOrig = nil
 local recoilOrig = {}
 local castHooked, recoilHooked = false, false
 
+local function findModule(name)
+    local rs = game:GetService("ReplicatedStorage")
+    for _, folderName in ipairs({ "RobRushWeapons", "RobRunWeapons" }) do
+        local folder = rs:FindFirstChild(folderName)
+        local m = folder and folder:FindFirstChild(name)
+        if m and m:IsA("ModuleScript") then return m end
+    end
+    local direct = rs:FindFirstChild(name)
+    if direct and direct:IsA("ModuleScript") then return direct end
+    for _, d in ipairs(rs:GetDescendants()) do
+        if d:IsA("ModuleScript") and d.Name == name then return d end
+    end
+    return nil
+end
+
+local gunFeelFailed = false
 local function ensureGunFeel()
     if gunFeel then return gunFeel end
-    local ok, mod = pcall(function()
-        local rs = game:GetService("ReplicatedStorage")
-        local folder = rs:WaitForChild("RobRunWeapons", 5)
-        return require(folder:WaitForChild("GunFeel", 5))
-    end)
+    local modObj = findModule("GunFeel")
+    if not modObj then
+        if not gunFeelFailed then
+            gunFeelFailed = true
+            local rs = game:GetService("ReplicatedStorage")
+            local names = {}
+            for _, c in ipairs(rs:GetChildren()) do
+                names[#names + 1] = c.Name .. ":" .. c.ClassName
+            end
+            table.sort(names)
+            print("[TornadoCheats.Win] GunFeel module not found. ReplicatedStorage: " .. table.concat(names, ", "))
+            local hits = {}
+            for _, d in ipairs(rs:GetDescendants()) do
+                if d:IsA("ModuleScript") then
+                    local n = d.Name:lower()
+                    if n:find("gun") or n:find("weapon") or n:find("combat")
+                        or n:find("recoil") or n:find("spread") or n:find("raycast")
+                        or n:find("pellet") or n:find("aim") then
+                        hits[#hits + 1] = d:GetFullName()
+                    end
+                end
+            end
+            table.sort(hits)
+            print("[TornadoCheats.Win] weapon modules: "
+                .. (#hits > 0 and table.concat(hits, ", ") or "none"))
+        end
+        return nil
+    end
+    local ok, mod = pcall(require, modObj)
     if ok and type(mod) == "table" then
         gunFeel = mod
+    elseif not gunFeelFailed then
+        gunFeelFailed = true
+        print("[TornadoCheats.Win] require " .. modObj:GetFullName() .. " failed")
     end
     return gunFeel
 end
 
-local function silentCast(spec, pelletDir)
+local function silentCast(orig, spec, pelletDir)
     local dir = pelletDir
     if CFG.noSpread and type(spec) == "table" and typeof(spec.dir) == "Vector3" then
         dir = spec.dir
     end
-    if not CFG.silentAim then return gunCastOrig(spec, dir) end
-    if type(spec) ~= "table" or typeof(dir) ~= "Vector3" then return gunCastOrig(spec, dir) end
+    if not CFG.silentAim then
+        if dir ~= pelletDir then return orig(spec, dir) end
+        return nil
+    end
+    if type(spec) ~= "table" or typeof(dir) ~= "Vector3" then return nil end
     local range = spec.range
-    if typeof(range) ~= "number" or range <= 0 then return gunCastOrig(spec, dir) end
-    if typeof(spec.origin) ~= "Vector3" or typeof(spec.start) ~= "number" then return gunCastOrig(spec, dir) end
+    if typeof(range) ~= "number" or range <= 0 then return nil end
+    if typeof(spec.origin) ~= "Vector3" or typeof(spec.start) ~= "number" then return nil end
 
     local plr = pickTarget(9999)
     local part = targetPart(plr)
-    if not part then return gunCastOrig(spec, dir) end
+    if not part then return nil end
 
     local origin = spec.origin + pelletDir * spec.start
     local delta = part.Position - origin
-    if delta.Magnitude < 0.5 then return gunCastOrig(spec, dir) end
+    if delta.Magnitude < 0.5 then return nil end
 
     local losParams = RaycastParams.new()
     losParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -1387,7 +1462,7 @@ local function silentCast(spec, pelletDir)
     end
 
     local dist = delta.Magnitude
-    if dist < 0.5 or dist > range then return gunCastOrig(spec, dir) end
+    if dist < 0.5 or dist > range then return nil end
 
     if CFG.forceHit then
         SHOT.forceAt = os.clock()
@@ -1429,11 +1504,20 @@ local function silentCast(spec, pelletDir)
     }, origin
 end
 
-local function patchedCast(spec, pelletDir)
-    if not gunCastOrig then return nil end
-    local ok, a, b = pcall(silentCast, spec, pelletDir)
-    if ok then return a, b end
-    return gunCastOrig(spec, pelletDir)
+local inCast = false
+local patchedCast, patchedCastAlt
+
+local function makePatched(orig)
+    return function(...)
+        if inCast then return orig(...) end
+        local args = table.pack(...)
+        local spec, dir = args[1], args[2]
+        inCast = true
+        local ok, a, b = pcall(silentCast, orig, spec, dir)
+        inCast = false
+        if ok and a ~= nil then return a, b end
+        return orig(table.unpack(args, 1, args.n))
+    end
 end
 
 local castWarned, recoilWarned = false, false
@@ -1449,7 +1533,12 @@ local function installCastHook()
         return
     end
     gunCastOrig = gf.castPellet
+    patchedCast = makePatched(gf.castPellet)
     local ok = pcall(function() gf.castPellet = patchedCast end)
+    if type(gf.cast) == "function" and gf.cast ~= gf.castPellet then
+        patchedCastAlt = makePatched(gf.cast)
+        pcall(function() gf.cast = patchedCastAlt end)
+    end
     if ok then
         castHooked = true
     elseif not castWarned then
@@ -1502,11 +1591,53 @@ end
 applyWeaponHooks = function()
     if CFG.silentAim or CFG.noSpread then
         installCastHook()
-        if castHooked and gunFeel and gunFeel.castPellet ~= patchedCast then
-            pcall(function() gunFeel.castPellet = patchedCast end)
+        if castHooked and gunFeel then
+            if gunFeel.castPellet ~= patchedCast then
+                pcall(function() gunFeel.castPellet = patchedCast end)
+            end
+            if patchedCastAlt and gunFeel.cast ~= patchedCastAlt then
+                pcall(function() gunFeel.cast = patchedCastAlt end)
+            end
         end
     end
     if CFG.noRecoil then installRecoilHooks() end
+end
+
+weaponStatus = function()
+    local rs = game:GetService("ReplicatedStorage")
+    local folder = rs:FindFirstChild("RobRushWeapons") or rs:FindFirstChild("RobRunWeapons")
+    print("[TornadoCheats.Win] weapon folder: " .. tostring(folder and folder.Name or "none"))
+    if folder then
+        local child = folder:FindFirstChild("GunFeel")
+        print("[TornadoCheats.Win] GunFeel child: " .. tostring(child and child.ClassName or "missing"))
+    end
+    local modules = rs:FindFirstChild("Modules")
+    print("[TornadoCheats.Win] Modules folder: " .. tostring(modules ~= nil))
+    if modules then
+        local names = {}
+        for _, c in ipairs(modules:GetChildren()) do names[#names + 1] = c.Name end
+        table.sort(names)
+        print("[TornadoCheats.Win] Modules children: " .. table.concat(names, ", "))
+    end
+    local gf = ensureGunFeel()
+    if not gf then
+        print("[TornadoCheats.Win] require GunFeel failed")
+        return
+    end
+    local keys = {}
+    for k in pairs(gf) do keys[#keys + 1] = tostring(k) end
+    table.sort(keys)
+    print("[TornadoCheats.Win] GunFeel keys: " .. table.concat(keys, ", "))
+    print("[TornadoCheats.Win] castPellet=" .. type(gf.castPellet)
+        .. " isOurs=" .. tostring(gf.castPellet == patchedCast)
+        .. " installed=" .. tostring(castHooked))
+    print("[TornadoCheats.Win] recoilStep=" .. type(gf.recoilStep)
+        .. " recoilShot=" .. type(gf.recoilShot)
+        .. " kickShot=" .. type(gf.kickShot)
+        .. " installed=" .. tostring(recoilHooked))
+    print("[TornadoCheats.Win] flags silent=" .. tostring(CFG.silentAim)
+        .. " spread=" .. tostring(CFG.noSpread)
+        .. " recoil=" .. tostring(CFG.noRecoil))
 end
 end
 
@@ -1862,246 +1993,8 @@ RunService.RenderStepped:Connect(function()
 end)
 end
 
--- ---------------------------------------------------------------------------
--- superman fly (ported from BLAST universal)
--- ---------------------------------------------------------------------------
-local stopFly, applyFly
-do
-local flyConn, flyOrigC0, flyActive = nil, nil, false
 
-stopFly = function()
-    flyActive = false
-    if flyConn then
-        safe(function() flyConn:Disconnect() end)
-        flyConn = nil
-    end
-    local char = LocalPlayer.Character
-    if char then
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then
-            safe(function() hum.PlatformStand = false end)
-        end
-        local hrp = char:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            for _, n in ipairs({ "FlyBV", "FlyBG" }) do
-                local p = hrp:FindFirstChild(n)
-                if p then safe(function() p:Destroy() end) end
-            end
-        end
-    end
-    if flyOrigC0 then
-        for joint, c0 in pairs(flyOrigC0) do
-            if joint.Parent then
-                safe(function() joint.C0 = c0 end)
-            end
-        end
-        flyOrigC0 = nil
-    end
-end
 
-local function startFly()
-    local char = LocalPlayer.Character
-    if not char then return end
-    stopFly()
-    local rS = char:FindFirstChild("RightShoulder") or char:FindFirstChild("Right Shoulder")
-    local lS = char:FindFirstChild("LeftShoulder") or char:FindFirstChild("Left Shoulder")
-    local rH = char:FindFirstChild("RightHip") or char:FindFirstChild("Right Hip")
-    local lH = char:FindFirstChild("LeftHip") or char:FindFirstChild("Left Hip")
-    flyOrigC0 = {}
-    for _, joint in ipairs({ rS, lS, rH, lH }) do
-        if joint then flyOrigC0[joint] = joint.C0 end
-    end
-    local function tw(joint, c0)
-        if joint then
-            safe(function()
-                TweenService:Create(joint, TweenInfo.new(0.4, Enum.EasingStyle.Quad), { C0 = c0 }):Play()
-            end)
-        end
-    end
-    tw(rS, CFrame.new(1, 0.5, 0) * CFrame.Angles(math.rad(-90), 0, 0))
-    tw(lS, CFrame.new(-1, 0.5, 0) * CFrame.Angles(math.rad(-90), 0, 0))
-    tw(rH, CFrame.new(1, -1, 0) * CFrame.Angles(math.rad(10), 0, 0))
-    tw(lH, CFrame.new(-1, -1, 0) * CFrame.Angles(math.rad(10), 0, 0))
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if hum then safe(function() hum.PlatformStand = true end) end
-
-    local cam = workspace.CurrentCamera
-    flyConn = RunService.RenderStepped:Connect(function(dt)
-        if not CFG.fly then return end
-        local char2 = LocalPlayer.Character
-        local hrp = char2 and char2:FindFirstChild("HumanoidRootPart")
-        local hum2 = char2 and char2:FindFirstChildOfClass("Humanoid")
-        if not hrp or not hum2 then return end
-        hum2.PlatformStand = true
-
-        local bv = hrp:FindFirstChild("FlyBV")
-        if not bv then
-            bv = new("BodyVelocity", {
-                Name = "FlyBV",
-                MaxForce = Vector3.new(math.huge, math.huge, math.huge),
-                Velocity = Vector3.zero,
-                Parent = hrp,
-            })
-        end
-        local bg = hrp:FindFirstChild("FlyBG")
-        if not bg then
-            bg = new("BodyGyro", {
-                Name = "FlyBG",
-                MaxTorque = Vector3.new(math.huge, math.huge, math.huge),
-                P = 12000,
-                D = 800,
-                Parent = hrp,
-            })
-        end
-
-        local dir = Vector3.zero
-        if cam then
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
-        end
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
-        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.yAxis end
-
-        local speed = CFG.flySpeed or 60
-        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then speed *= 2 end
-
-        if dir.Magnitude > 0 then
-            dir = dir.Unit
-            local targetCF = CFrame.lookAt(hrp.Position, hrp.Position + dir, Vector3.yAxis)
-            local tiltCF = targetCF * CFrame.Angles(math.rad(-30), 0, 0)
-            bg.CFrame = bg.CFrame:Lerp(tiltCF, math.clamp(dt * 6, 0, 1))
-        elseif cam then
-            local targetCF = CFrame.lookAt(hrp.Position, hrp.Position + cam.CFrame.LookVector, Vector3.yAxis)
-            bg.CFrame = bg.CFrame:Lerp(targetCF, math.clamp(dt * 6, 0, 1))
-        end
-        bv.Velocity = bv.Velocity:Lerp(dir * speed, math.clamp(dt * 10, 0, 1))
-    end)
-    flyActive = true
-end
-
-applyFly = function()
-    if CFG.fly and not flyActive then
-        startFly()
-    elseif not CFG.fly and flyActive then
-        stopFly()
-    end
-end
-
-LocalPlayer.CharacterAdded:Connect(function()
-    if flyActive then stopFly() end
-    task.wait(0.6)
-    if CFG.fly then startFly() end
-end)
-end
-
--- ---------------------------------------------------------------------------
--- flight (ported from ahook)
--- ---------------------------------------------------------------------------
-local applyFlight
-do
-local flightConn = nil
-
-local function stopFlight()
-    if flightConn then
-        safe(function() flightConn:Disconnect() end)
-        flightConn = nil
-    end
-    local _, _, root = getChar()
-    if root then
-        safe(function() root.Anchored = false end)
-    end
-end
-
-applyFlight = function()
-    if CFG.flight then
-        if CFG.fly then
-            CFG.fly = false
-            safe(stopFly)
-        end
-        if flightConn then return end
-        flightConn = RunService.RenderStepped:Connect(function()
-            if not CFG.flight then return end
-            local _, _, root = getChar()
-            if not root then return end
-            local cf = root.CFrame
-            local _, yaw, roll = cf:ToOrientation()
-            local flat = CFrame.new(cf.Position) * CFrame.fromOrientation(0, yaw, roll)
-            local dir = Vector3.zero
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += flat.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= flat.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += flat.RightVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= flat.RightVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
-            if UserInputService:IsKeyDown(Enum.KeyCode.C) then dir -= Vector3.yAxis end
-            if dir.Magnitude == 0 then
-                if not root.Anchored then
-                    safe(function() root.Anchored = true end)
-                end
-                return
-            end
-            if root.Anchored then
-                safe(function() root.Anchored = false end)
-            end
-            local speed = CFG.flightSpeed or 60
-            local vel = dir.Unit * Vector3.new(speed, 16, speed)
-            if vel.X ~= vel.X then
-                vel = Vector3.zero
-            end
-            root.Velocity = vel
-        end)
-    elseif flightConn then
-        stopFlight()
-    end
-end
-
-LocalPlayer.CharacterAdded:Connect(function()
-    task.wait(0.6)
-    if CFG.flight then
-        safe(applyFlight)
-    end
-end)
-end
-
--- ---------------------------------------------------------------------------
--- noclip (ported from BLAST universal)
--- ---------------------------------------------------------------------------
-local applyNoclip
-do
-local noclipConn, noclipOrig = nil, {}
-applyNoclip = function()
-    if CFG.noclip then
-        if not noclipConn then
-            noclipConn = RunService.Stepped:Connect(function()
-                local char = LocalPlayer.Character
-                if not char then return end
-                for _, p in ipairs(char:GetDescendants()) do
-                    if p:IsA("BasePart") then
-                        if noclipOrig[p] == nil then
-                            noclipOrig[p] = p.CanCollide
-                        end
-                        if p.CanCollide then
-                            p.CanCollide = false
-                        end
-                    end
-                end
-            end)
-        end
-    else
-        if noclipConn then
-            safe(function() noclipConn:Disconnect() end)
-            noclipConn = nil
-        end
-        for p, orig in pairs(noclipOrig) do
-            if p.Parent and p:IsA("BasePart") then
-                safe(function() p.CanCollide = orig end)
-            end
-        end
-        noclipOrig = {}
-    end
-end
-end
 
 local fetchAsset, loadBundleModel
 do
@@ -2254,7 +2147,7 @@ local function collectGunNames()
     local set = {}
     safe(function()
         local rs = game:GetService("ReplicatedStorage")
-        local folder = rs:FindFirstChild("RobRunWeapons")
+        local folder = rs:FindFirstChild("RobRushWeapons") or rs:FindFirstChild("RobRunWeapons")
         local models = folder and folder:FindFirstChild("Models")
         if models then
             for _, m in ipairs(models:GetChildren()) do
@@ -2405,6 +2298,9 @@ RunService.RenderStepped:Connect(function()
 end)
 end
 
+-- ---------------------------------------------------------------------------
+-- car noclip
+-- ---------------------------------------------------------------------------
 local currentCar, restoreCar
 do
 local carOrig = {}
@@ -2462,6 +2358,208 @@ task.spawn(function()
         elseif carCurrent then
             restoreCar()
         end
+    end
+end)
+end
+
+-- ---------------------------------------------------------------------------
+-- auto enter nearest car
+-- ---------------------------------------------------------------------------
+local enterNearestCar
+do
+local enterCooldown = 0
+
+local function findNearestCar()
+    local _, _, root = getChar()
+    if not root then return nil end
+    local cars = workspace:FindFirstChild("Cars")
+    if not cars then return nil end
+    local best, bestD = nil, CFG.enterCarRange or 200
+    for _, car in ipairs(cars:GetChildren()) do
+        if car:IsA("Model") then
+            local part = car.PrimaryPart
+            if not part then
+                part = car:FindFirstChildWhichIsA("BasePart")
+            end
+            if part then
+                local d = dist(part.Position, root.Position)
+                if d < bestD then
+                    best = car
+                    bestD = d
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function enterCar(car)
+    local char, hum, root = getChar()
+    if not char or not hum or not root then return false end
+
+    local prompts, clicks, seats = {}, {}, {}
+    local telePart = nil
+    for _, d in ipairs(car:GetDescendants()) do
+        if d:IsA("ProximityPrompt") then
+            prompts[#prompts + 1] = d
+            if not telePart and d.Parent and d.Parent:IsA("BasePart") then
+                telePart = d.Parent
+            end
+        elseif d:IsA("ClickDetector") then
+            clicks[#clicks + 1] = d
+        elseif d:IsA("VehicleSeat") or d:IsA("Seat") then
+            seats[#seats + 1] = d
+        end
+    end
+
+    local target = nil
+    if telePart then
+        target = telePart.CFrame * CFrame.new(0, 2, 0)
+    elseif seats[1] then
+        target = seats[1].CFrame * CFrame.new(0, 3, 0)
+    else
+        local p = car.PrimaryPart or car:FindFirstChildWhichIsA("BasePart")
+        if p then target = p.CFrame * CFrame.new(0, 3, 0) end
+    end
+
+    if target then
+        root.AssemblyLinearVelocity = Vector3.zero
+        safe(function() char:PivotTo(target) end)
+    end
+
+    local part = car.PrimaryPart or car:FindFirstChildWhichIsA("BasePart")
+    task.spawn(function()
+        for _ = 1, 12 do
+            local _, h2 = getChar()
+            if h2 and (h2.SeatPart or h2.Sit) then return end
+            for _, p in ipairs(prompts) do
+                if p.Enabled and type(fireproximityprompt) == "function" then
+                    safe(fireproximityprompt, p)
+                end
+            end
+            for _, c in ipairs(clicks) do
+                if type(fireclickdetector) == "function" then
+                    safe(fireclickdetector, c)
+                end
+            end
+            if part and type(firetouchinterest) == "function" then
+                local _, _, r2 = getChar()
+                if r2 then
+                    safe(firetouchinterest, r2, part, false)
+                    safe(firetouchinterest, r2, part, true)
+                end
+            end
+            task.wait(0.08)
+        end
+    end)
+    return true
+end
+
+enterNearestCar = function()
+    local car = findNearestCar()
+    if not car then
+        print("[TornadoCheats.Win] no car in range")
+        return false
+    end
+    local ok = enterCar(car)
+    print(ok and ("[TornadoCheats.Win] entering " .. car.Name) or "[TornadoCheats.Win] could not enter " .. car.Name)
+    return ok
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if CFG.autoEnterCar and not inSeat() and os.clock() - enterCooldown > 1 then
+            local car = findNearestCar()
+            if car and enterCar(car) then
+                enterCooldown = os.clock()
+            end
+        end
+    end
+end)
+end
+
+-- ---------------------------------------------------------------------------
+-- unlock doors
+-- ---------------------------------------------------------------------------
+local applyDoors
+do
+local saved = {}
+
+local function isDoorName(name)
+    local n = name:lower()
+    return n:find("door", 1, true) or n:find("gate", 1, true)
+        or n:find("shutter", 1, true) or n:find("locked", 1, true)
+        or n:find("barrier", 1, true) or n:find("vault", 1, true)
+end
+
+applyDoors = function()
+    if not CFG.unlockDoors then
+        for part, data in pairs(saved) do
+            if part.Parent then
+                safe(function()
+                    part.CanCollide = data.collide
+                    part.Transparency = data.transp
+                end)
+            end
+        end
+        saved = {}
+        return
+    end
+
+    local roots = { workspace:FindFirstChild("LootyMap"), workspace }
+    local seen = {}
+    for _, root in ipairs(roots) do
+        if root then
+            for _, d in ipairs(root:GetDescendants()) do
+                if not seen[d] and isDoorName(d.Name) then
+                    seen[d] = true
+                    local ok, attrs = pcall(function() return d:GetAttributes() end)
+                    if ok and type(attrs) == "table" then
+                        for k, v in pairs(attrs) do
+                            local lk = tostring(k):lower()
+                            if type(v) == "boolean" then
+                                if lk:find("lock") then safe(function() d:SetAttribute(k, false) end) end
+                                if lk:find("open") then safe(function() d:SetAttribute(k, true) end) end
+                                if lk:find("closed") then safe(function() d:SetAttribute(k, false) end) end
+                            end
+                        end
+                    end
+                    for _, v in ipairs(d:GetDescendants()) do
+                        if v:IsA("BoolValue") then
+                            local n = v.Name:lower()
+                            if n:find("lock") or n:find("closed") or n:find("shut") then
+                                safe(function() v.Value = false end)
+                            elseif n:find("open") or n:find("unlock") then
+                                safe(function() v.Value = true end)
+                            end
+                        elseif v:IsA("NumberValue") and v.Name:lower():find("lock") then
+                            safe(function() v.Value = 0 end)
+                        elseif v:IsA("ProximityPrompt") and v.Enabled and type(fireproximityprompt) == "function" then
+                            safe(fireproximityprompt, v)
+                        elseif v:IsA("BasePart") then
+                            if saved[v] == nil then
+                                saved[v] = { collide = v.CanCollide, transp = v.Transparency }
+                            end
+                            safe(function() v.CanCollide = false end)
+                        end
+                    end
+                    if d:IsA("BasePart") then
+                        if saved[d] == nil then
+                            saved[d] = { collide = d.CanCollide, transp = d.Transparency }
+                        end
+                        safe(function() d.CanCollide = false end)
+                    end
+                end
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if CFG.unlockDoors then safe(applyDoors) end
     end
 end)
 end
@@ -2822,38 +2920,110 @@ local function auraStep()
 end
 
 local tracerLines = {}
+local tracerOrbs = {}
+local tracerParts = {}
+
+local function clearTracerEntry(b)
+    if tracerLines[b] then
+        safe(function() tracerLines[b]:Remove() end)
+        tracerLines[b] = nil
+    end
+    if tracerOrbs[b] then
+        safe(function() tracerOrbs[b]:Remove() end)
+        tracerOrbs[b] = nil
+    end
+    if tracerParts[b] then
+        safe(function() tracerParts[b]:Destroy() end)
+        tracerParts[b] = nil
+    end
+end
+
 local function updateTracers()
     if not CFG.bulletTracer then
-        if next(tracerLines) == nil then return end
-        for _, line in pairs(tracerLines) do safe(function() line:Remove() end) end
-        tracerLines = {}
+        if next(tracerLines) == nil and next(tracerOrbs) == nil and next(tracerParts) == nil then
+            return
+        end
+        for b in pairs(tracerLines) do clearTracerEntry(b) end
+        for b in pairs(tracerOrbs) do clearTracerEntry(b) end
+        for b in pairs(tracerParts) do clearTracerEntry(b) end
         return
     end
     local cam = workspace.CurrentCamera
     local _, _, root = getChar()
     if not cam or not root then return end
+    local style = CFG.tracerStyle or "line"
     for b in pairs(bullets) do
         if b.Parent then
-            local line = tracerLines[b]
-            if not line then
-                line = Drawing.new("Line")
-                line.Thickness = 1
-                line.Transparency = 0.7
-                tracerLines[b] = line
-            end
-            local sp1 = cam:WorldToViewportPoint(root.Position)
-            local sp2 = cam:WorldToViewportPoint(b.Position)
-            if sp1.Z > 0 and sp2.Z > 0 then
-                line.Visible = true
-                line.From = Vector2.new(sp1.X, sp1.Y)
-                line.To = Vector2.new(sp2.X, sp2.Y)
-                line.Color = color("tracerColor")
+            if style == "beam" then
+                if tracerLines[b] then tracerLines[b].Visible = false end
+                if tracerOrbs[b] then tracerOrbs[b].Visible = false end
+                local part = tracerParts[b]
+                if not part then
+                    part = new("Part", {
+                        Name = "RR_Tracer",
+                        Size = Vector3.new(0.1, 0.1, 1),
+                        Anchored = true,
+                        CanCollide = false,
+                        CanTouch = false,
+                        CanQuery = false,
+                        CastShadow = false,
+                        Material = Enum.Material.Neon,
+                        Transparency = 0.2,
+                        Parent = workspace,
+                    })
+                    tracerParts[b] = part
+                end
+                local from, to = root.Position, b.Position
+                local d = to - from
+                if d.Magnitude > 0.1 then
+                    part.Size = Vector3.new(0.1, 0.1, d.Magnitude)
+                    part.CFrame = CFrame.lookAt((from + to) / 2, to)
+                    part.Color = color("tracerColor")
+                    part.Transparency = 0.2
+                end
             else
-                line.Visible = false
+                if tracerParts[b] then
+                    safe(function() tracerParts[b]:Destroy() end)
+                    tracerParts[b] = nil
+                end
+                local sp1 = cam:WorldToViewportPoint(root.Position)
+                local sp2 = cam:WorldToViewportPoint(b.Position)
+                if sp1.Z > 0 and sp2.Z > 0 then
+                    if style == "orb" then
+                        if tracerLines[b] then tracerLines[b].Visible = false end
+                        local orb = tracerOrbs[b]
+                        if not orb then
+                            orb = Drawing.new("Circle")
+                            orb.Filled = true
+                            orb.Thickness = 1
+                            orb.Transparency = 0.8
+                            tracerOrbs[b] = orb
+                        end
+                        orb.Visible = true
+                        orb.Position = Vector2.new(sp2.X, sp2.Y)
+                        orb.Radius = 6
+                        orb.Color = color("tracerColor")
+                    else
+                        if tracerOrbs[b] then tracerOrbs[b].Visible = false end
+                        local line = tracerLines[b]
+                        if not line then
+                            line = Drawing.new("Line")
+                            line.Transparency = 0.7
+                            tracerLines[b] = line
+                        end
+                        line.Visible = true
+                        line.Thickness = (style == "ribbon") and 4 or 1
+                        line.From = Vector2.new(sp1.X, sp1.Y)
+                        line.To = Vector2.new(sp2.X, sp2.Y)
+                        line.Color = color("tracerColor")
+                    end
+                else
+                    if tracerLines[b] then tracerLines[b].Visible = false end
+                    if tracerOrbs[b] then tracerOrbs[b].Visible = false end
+                end
             end
-        elseif tracerLines[b] then
-            safe(function() tracerLines[b]:Remove() end)
-            tracerLines[b] = nil
+        else
+            clearTracerEntry(b)
         end
     end
 end
@@ -2969,56 +3139,6 @@ local function scanHits()
     end
 end
 
-local humOrig = {}
-
-local function applyMovement()
-    local _, hum = getChar()
-    if not hum then return end
-    if not (CFG.walkOn or CFG.jumpOn) then return end
-    local orig = humOrig[hum]
-    if not orig then
-        orig = {
-            WalkSpeed = hum.WalkSpeed,
-            JumpPower = hum.JumpPower,
-            UseJumpPower = hum.UseJumpPower,
-        }
-        humOrig[hum] = orig
-    end
-    if CFG.walkOn then
-        hum.WalkSpeed = CFG.walkSpeed
-    end
-    if CFG.jumpOn then
-        hum.UseJumpPower = true
-        hum.JumpPower = CFG.jumpPower
-    end
-end
-
-local function restoreMovement()
-    local _, hum = getChar()
-    if not hum then return end
-    local orig = humOrig[hum]
-    if not orig then return end
-    hum.WalkSpeed = orig.WalkSpeed
-    hum.UseJumpPower = orig.UseJumpPower
-    hum.JumpPower = orig.JumpPower
-    humOrig[hum] = nil
-end
-
-local function resetMovement()
-    CFG.walkOn = false
-    CFG.jumpOn = false
-    CFG.infJump = false
-    CFG.longJump = false
-    local _, hum = getChar()
-    if hum then
-        local orig = humOrig[hum]
-        hum.WalkSpeed = orig and orig.WalkSpeed or 16
-        hum.UseJumpPower = orig and orig.UseJumpPower or true
-        hum.JumpPower = orig and orig.JumpPower or 50
-        humOrig[hum] = nil
-    end
-    refreshAll()
-end
 
 local function respawnNow()
     local char = LocalPlayer.Character
@@ -3076,55 +3196,6 @@ LocalPlayer.CharacterAdded:Connect(function(char)
 end)
 if LocalPlayer.Character then watchCharacter(LocalPlayer.Character) end
 
-local longJumpLast = 0
-local function doLongJump()
-    local _, hum, root = getChar()
-    if not hum or not root then return end
-    local now = os.clock()
-    if now - longJumpLast < 0.25 then return end
-    longJumpLast = now
-    safe(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
-    local dir = root.CFrame.LookVector * CFG.longJumpForce
-    root.AssemblyLinearVelocity = Vector3.new(dir.X, CFG.longJumpUp, dir.Z)
-end
-
-local vehicleBV, vehicleConn
-local function stopVehicleFly()
-    if vehicleBV then
-        safe(function() vehicleBV:Destroy() end)
-        vehicleBV = nil
-    end
-    if vehicleConn then
-        safe(function() vehicleConn:Disconnect() end)
-        vehicleConn = nil
-    end
-end
-
-local function startVehicleFly()
-    local car = currentCar()
-    if not car then return end
-    local part = car.PrimaryPart or car:FindFirstChildWhichIsA("BasePart")
-    if not part then return end
-    stopVehicleFly()
-    vehicleBV = new("BodyVelocity", {
-        MaxForce = Vector3.new(1e5, 1e5, 1e5),
-        P = 1250,
-        Parent = part,
-    })
-    local cam = workspace.CurrentCamera
-    vehicleConn = RunService.RenderStepped:Connect(function()
-        if not CFG.vehicleFly or not vehicleBV then return end
-        local dir = Vector3.new()
-        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
-        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0, 1, 0) end
-        if dir.Magnitude > 0 then dir = dir.Unit * CFG.vehicleFlySpeed end
-        vehicleBV.Velocity = dir
-    end)
-end
 
 local fovRingLines = {}
 local function updateFovStyle()
@@ -3341,26 +3412,12 @@ RunService.RenderStepped:Connect(function(dt)
 end)
 end
 
-task.spawn(function()
-    while true do
-        task.wait(0.35)
-        safe(applyMovement)
-    end
-end)
 
-UserInputService.JumpRequest:Connect(function()
-    if not CFG.infJump then return end
-    local _, hum = getChar()
-    if hum then safe(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end) end
-end)
 
 task.spawn(function()
     local nextTrigger = 0
     while true do
         task.wait(0.05)
-        if CFG.longJump and UserInputService:IsKeyDown(Enum.KeyCode.Q) then
-            doLongJump()
-        end
         if CFG.trigger and os.clock() >= nextTrigger then
             if pickTarget(CFG.triggerFov) then
                 triggerStep()
@@ -3378,6 +3435,37 @@ task.spawn(function()
 end)
 
 task.spawn(function()
+    local last = 0
+    while true do
+        task.wait(0.01)
+        if (CFG.autoFire or CFG.rapidFire)
+            and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+            local gap = CFG.fireDelay or 0.09
+            if CFG.rapidFire then gap = math.max(0.03, gap * 0.5) end
+            local now = os.clock()
+            if now - last >= gap then
+                last = now
+                local plr = pickTarget(9999)
+                safe(function() fireWeapon(targetPart(plr)) end)
+            end
+        end
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+    if processed or not CFG.doubleTap then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local plr = pickTarget(9999)
+        local part = targetPart(plr)
+        task.spawn(function()
+            safe(function() fireWeapon(part) end)
+            task.wait(0.05)
+            safe(function() fireWeapon(part) end)
+        end)
+    end
+end)
+
+task.spawn(function()
     while true do
         task.wait(0.5)
         safe(applyHitbox)
@@ -3391,16 +3479,6 @@ task.spawn(function()
     end
 end)
 
-task.spawn(function()
-    while true do
-        task.wait(0.3)
-        if CFG.vehicleFly then
-            if not vehicleBV then startVehicleFly() end
-        elseif vehicleBV then
-            stopVehicleFly()
-        end
-    end
-end)
 
 RunService.RenderStepped:Connect(function()
     safe(updateSelfChams)
@@ -3623,6 +3701,18 @@ toggle(vis, "Box glow", "espGlow")
 toggle(vis, "Weapon", "espWeapon")
 toggle(vis, "Self chams", "selfChams")
 toggle(vis, "Bullet tracers", "bulletTracer")
+local tracerBtn = button(vis, "Tracer style: " .. tostring(CFG.tracerStyle), function()
+    local styles = { "line", "ribbon", "orb", "beam" }
+    local idx = 1
+    for i, v in ipairs(styles) do
+        if v == CFG.tracerStyle then idx = i end
+    end
+    CFG.tracerStyle = styles[idx % #styles + 1]
+    refreshAll()
+end)
+table.insert(refreshers, function()
+    tracerBtn.Text = "Tracer style: " .. tostring(CFG.tracerStyle)
+end)
 numberBox(vis, "Max distance", "espMaxDist", 100, 5000)
 
 section(vis, "WORLD ESP")
@@ -3678,6 +3768,13 @@ numberBox(combat, "Manip distance", "manipDist", 3, 8, 1)
 toggle(combat, "Force hit", "forceHit")
 toggle(combat, "No recoil", "noRecoil")
 toggle(combat, "No spread", "noSpread")
+button(combat, "Hook status", weaponStatus)
+
+section(combat, "AUTO FIRE")
+toggle(combat, "Always automatic (semi)", "autoFire")
+toggle(combat, "Rapid fire", "rapidFire")
+toggle(combat, "Double tap", "doubleTap")
+numberBox(combat, "Fire delay", "fireDelay", 0.03, 0.5, 2)
 
 section(combat, "TRIGGERBOT")
 toggle(combat, "Triggerbot", "trigger")
@@ -3756,15 +3853,6 @@ button(world, "Reset world", function()
     refreshAll()
 end)
 
-section(chPage, "FLY")
-toggle(chPage, "Superman fly", "fly")
-numberBox(chPage, "Fly speed", "flySpeed", 10, 400)
-toggle(chPage, "Flight (ahook)", "flight")
-numberBox(chPage, "Flight speed", "flightSpeed", 10, 400)
-
-section(chPage, "NOCLIP")
-toggle(chPage, "Noclip", "noclip")
-
 section(chPage, "RESPAWN")
 toggle(chPage, "Instant respawn", "instantRespawn")
 button(chPage, "Respawn now", respawnNow)
@@ -3791,6 +3879,9 @@ button(player, "Respawn / revert", function()
 end)
 
 section(player, "VEHICLE")
+toggle(player, "Auto TP + get in nearest car", "autoEnterCar")
+numberBox(player, "Enter car range", "enterCarRange", 20, 2000)
+button(player, "TP + get in nearest car now", enterNearestCar)
 toggle(player, "Car Noclip", "carNoclip")
 
 section(misc, "INTERFACE")
@@ -3858,6 +3949,8 @@ toggle(misc, "Insta loot", "instaLoot")
 numberBox(misc, "Insta range", "instaRange", 50, 2000)
 toggle(misc, "Instant cash", "instaCash")
 numberBox(misc, "Cash range", "cashRange", 20, 2000)
+toggle(misc, "Unlock doors", "unlockDoors")
+button(misc, "Unlock doors now", function() safe(applyDoors) end)
 button(misc, "Take cash now", function()
     local n = takeCashNow()
     print("[TornadoCheats.Win] cash touches sent: " .. tostring(n))
@@ -3973,14 +4066,9 @@ button(misc, "Panic reset", function()
     CFG.fovValue = 70
     CFG.aimFov = 140
     stopFreecam()
-    stopVehicleFly()
-    stopFly()
-    applyFlight()
-    applyNoclip()
     restoreCar()
     clearOverlay()
     clearGun()
-    resetMovement()
     resetWorld()
     setFullbright(false)
     local _, hum, root = getChar()
@@ -4039,6 +4127,7 @@ local function buildBindList()
             new("UICorner", { CornerRadius = UDim.new(0, 6) }, r)
             new("TextLabel", {
                 Text = toggleLabels[action] or action,
+                RichText = true,
                 Font = Enum.Font.Gotham,
                 TextSize = 12,
                 TextColor3 = Color3.fromRGB(198, 211, 227),
@@ -4141,22 +4230,6 @@ end
 refreshers[#refreshers + 1] = function()
     safe(applyWeaponHooks)
 end
-refreshers[#refreshers + 1] = function()
-    safe(applyFly)
-end
-refreshers[#refreshers + 1] = function()
-    safe(applyFlight)
-end
-refreshers[#refreshers + 1] = function()
-    safe(applyNoclip)
-end
-refreshers[#refreshers + 1] = function()
-    if CFG.walkOn or CFG.jumpOn then
-        applyMovement()
-    else
-        restoreMovement()
-    end
-end
 
 refreshers[#refreshers + 1] = function()
     setFullbright(CFG.fullbright)
@@ -4240,7 +4313,6 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 showPage("visuals")
-safe(scanLoot)
 refreshAll()
 safe(maybeAutoLoad)
 print("[TornadoCheats.Win] loaded. RightShift or the T button opens the menu.")
